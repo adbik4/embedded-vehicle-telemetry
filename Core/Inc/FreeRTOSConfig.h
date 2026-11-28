@@ -31,10 +31,6 @@
 #ifndef __FREERTOS_CONFIG_H
 #define __FREERTOS_CONFIG_H
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 /*-----------------------------------------------------------
  * Application specific definitions.
  *
@@ -54,11 +50,17 @@ extern "C" {
 /* Ensure definitions are only used by the compiler, and not by the assembler. */
 #if defined(__ICCARM__) || defined(__ARMCC_VERSION) || defined(__GNUC__)
 #include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
 extern uint32_t SystemCoreClock;
 /* USER CODE BEGIN 0 */
 extern void configureTimerForRunTimeStats(void);
 extern unsigned long getRunTimeCounterValue(void);
 /* USER CODE END 0 */
+#ifdef __cplusplus
+}
+#endif
 #endif
 #ifndef CMSIS_device_header
 #define CMSIS_device_header "stm32u3xx.h"
@@ -177,6 +179,9 @@ See http://www.FreeRTOS.org/RTOS-Cortex-M3-M4.html. */
 header file. */
 /* USER CODE BEGIN 1 */
 #if !defined(NDEBUG) && !defined(UNIT_TEST)
+#if defined(__cplusplus) && !defined(__PROGRAM_START)
+#define __PROGRAM_START Reset_Handler
+#endif
 #include "cmsis_gcc.h"
 #include "stm32u3xx_nucleo.h"
    #define configASSERT(x)                                      \
@@ -204,9 +209,5 @@ header file. */
 /* USER CODE BEGIN Defines */
 /* Section where parameter definitions can be added (for instance, to override default ones in FreeRTOS.h) */
 /* USER CODE END Defines */
-
-#ifdef __cplusplus
-}
-#endif
 
 #endif /* __FREERTOS_CONFIG_H */
