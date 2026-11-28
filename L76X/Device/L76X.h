@@ -11,7 +11,7 @@
     #define UWORD   uint16_t
     #define UDOUBLE uint32_t
 #endif
-#define BUFFSIZE 2048
+#define UART_BUF_SIZE 2048
 
 //Startup mode
 #define HOT_START       "$PMTK101"
@@ -113,7 +113,7 @@ extern "C" {
 #endif
 
 #ifdef UNIT_TEST
-extern char buff_t[BUFFSIZE];
+extern char uart_buf[UART_BUF_SIZE];
 
 uint8_t NMEAChecksum(const char* start, const UWORD len);
 bool validateChecksum(const char* payload);
@@ -128,7 +128,6 @@ void L76X_Send_Command(char *data);
 Coordinates L76X_Baidu_Coordinates(const GPSdata_t* data);
 Coordinates L76X_Google_Coordinates(const GPSdata_t* data);
 DMS_Coordinates Google2DMS(Coordinates coors, char lat_area, char lon_area);
-void L76X_Receive_NMEA(GPSdata_t* GPS);
 void L76X_Extract_RMC(GPSdata_t* result);
 void L76X_Exit_BackupMode(void);
 

@@ -17,11 +17,7 @@ static const double a = 6378245.0;
 static const double ee = 0.00669342162296594323;
 static const double x_pi = 3.14159265358979324 * 3000.0 / 180.0;
 
-#ifdef UNIT_TEST
-char buff_t[BUFFSIZE] = {0};
-#else
-static char buff_t[BUFFSIZE]={0};
-#endif
+extern char uart_buf[UART_BUF_SIZE];
 
 /******************************************************************************
 function:	
@@ -35,14 +31,14 @@ int findMessageId(const char* id)
     }
 
     int offset = -1;
-    for (UWORD i = 0; i + 5 < BUFFSIZE; ++i) {
-        if (buff_t[i] == '$' && buff_t[i+1] == 'G' &&
-            buff_t[i+3] == id[0] && buff_t[i+4] == id[1] && buff_t[i+5] == id[2]
+    for (UWORD i = 0; i + 5 < UART_BUF_SIZE; ++i) {
+        if (uart_buf[i] == '$' && uart_buf[i+1] == 'G' &&
+            uart_buf[i+3] == id[0] && uart_buf[i+4] == id[1] && uart_buf[i+5] == id[2]
         ){
             offset = i;
             break;
         }
-        if (buff_t[i+5] == '\0') {
+        if (uart_buf[i+5] == '\0') {
             break; /* no full sentence */
         }
     }
@@ -219,7 +215,7 @@ bool validateChecksum(const char* payload) {
     UWORD star = 0;
     UWORD length = 0;
     uint8_t check = 0;
-    while (length < BUFFSIZE && payload[length] != '\0') {
+    while (length < UART_BUF_SIZE && payload[length] != '\0') {
         ++length;
     }
 
@@ -345,26 +341,25 @@ function:
 ******************************************************************************/
 void L76X_Extract_RMC(GPSdata_t* result) {
     UWORD i = 0;
-    memset(result, 0, sizeof(GPSdata_t));
 
     int start = findMessageId("RMC");
     if (start < 0) {
         return; /* no GNRMC sentence found */
     }
-    if (!validateChecksum(buff_t + start)) {
+    if (!validateChecksum(uart_buf + start)) {
         return;
     }
 
     /* Parse fields separated by commas. We only need up to field index 9. */
     int field = 0;
-    for (i = (UWORD)(start + 6); ((field <= 9) && (i < BUFFSIZE) && (buff_t[i] != '\0')); ++i) {
-        if (buff_t[i] == ',') {
+    for (i = (UWORD)(start + 6); ((field <= 9) && (i < UART_BUF_SIZE) && (uart_buf[i] != '\0')); ++i) {
+        if (uart_buf[i] == ',') {
             ++field;
-            const char *f = &buff_t[i+1];
+            const char *f = &uart_buf[i+1];
 
             /* Find length of this field */
             UWORD len = 0;
-            while ((i+1+len) < BUFFSIZE && f[len] != ',' && f[len] != '\0') {
+            while ((i+1+len) < UART_BUF_SIZE && f[len] != ',' && f[len] != '\0') {
                 ++len;
             }
 
@@ -453,15 +448,6 @@ void L76X_Extract_RMC(GPSdata_t* result) {
             }
         }
     }
-}
-
-void L76X_Receive_NMEA(GPSdata_t* GPS)
-{
-    #ifndef UNIT_TEST
-    DEV_Uart_ReceiveString(buff_t, BUFFSIZE);
-    #endif
-
-    L76X_Extract_RMC(GPS);
 }
 
 /******************************************************************************

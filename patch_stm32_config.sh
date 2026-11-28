@@ -35,7 +35,8 @@ if ! grep -q 'STM32_PATCH_VCP_RX' "$MAIN_FILE"; then
   HAL_NVIC_EnableIRQ(USART1_IRQn);\
 \
   /* Start listening for UART messages */\
-  HAL_UARTEx_ReceiveToIdle_IT(&hcom_uart[COM1], (uint8_t*)&rxbuf, 16);
+  HAL_UARTEx_ReceiveToIdle_IT(&hcom_uart[COM1], (uint8_t*)&com_buf, 16); \
+  HAL_UARTEx_ReceiveToIdle_IT(&huart4, (uint8_t*)&uart_buf, UART_BUF_SIZE - 1); \
         }' \
         "$MAIN_FILE"
 fi

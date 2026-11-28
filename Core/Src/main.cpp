@@ -24,6 +24,7 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "L76X.h"
+#include "cmsis_os2.h"
 #include "custom_algobuild.h"
 #include "io.hpp"
 #include "settings.h"
@@ -35,8 +36,10 @@
 /* Private typedef -----------------------------------------------------------*/
 /* USER CODE BEGIN PTD */
 extern UART_HandleTypeDef hcom_uart[COMn];
+extern UART_HandleTypeDef huart4;
 extern osThreadId_t InputManagerTaskHandle;
 extern osThreadId_t ComExportTaskHandle;
+extern osThreadId_t GNSSTaskHandle;
 /* USER CODE END PTD */
 
 /* Private define ------------------------------------------------------------*/
@@ -66,7 +69,8 @@ TIM_HandleTypeDef htim4;
 UART_HandleTypeDef huart4;
 
 /* USER CODE BEGIN PV */
-char rxbuf[MAGIC_WORD_SIZE];
+char com_buf[MAGIC_WORD_SIZE];
+char uart_buf[UART_BUF_SIZE];
 
 /* USER CODE END PV */
 
@@ -153,7 +157,8 @@ int main(void)
   HAL_NVIC_EnableIRQ(USART1_IRQn);
 
   /* Start listening for UART messages */
-  HAL_UARTEx_ReceiveToIdle_IT(&hcom_uart[COM1], (uint8_t*)&rxbuf, 16);
+  HAL_UARTEx_ReceiveToIdle_IT(&hcom_uart[COM1], (uint8_t*)&com_buf, 16);
+  HAL_UARTEx_ReceiveToIdle_IT(&huart4, (uint8_t*)&uart_buf, UART_BUF_SIZE - 1);
 
   /* Start scheduler */
   osKernelStart();
@@ -742,14 +747,16 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin) {
 
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
   BaseType_t higherPriorityTaskWoken = pdFALSE;
-  TaskHandle_t taskHandle = reinterpret_cast<TaskHandle_t>(ComExportTaskHandle);
-  configASSERT(ComExportTaskHandle != nullptr);
+  TaskHandle_t taskHandle1 = reinterpret_cast<TaskHandle_t>(ComExportTaskHandle);
+  TaskHandle_t taskHandle2 = reinterpret_cast<TaskHandle_t>(GNSSTaskHandle);
+  configASSERT(ComExportTaskHandle != nullptr && GNSSTaskHandle != nullptr);
 
   if (huart == &hcom_uart[COM1]) {
     // Detect the magic word
-    if (!memcmp(rxbuf, MAGIC_WORD, sizeof(rxbuf))) {
+    if (!memcmp(com_buf, MAGIC_WORD, sizeof(com_buf))) {
+      // Notify COMExportTask
       xTaskNotifyFromISR(
-        taskHandle,
+        taskHandle1,
         0,
         eNoAction,
         &higherPriorityTaskWoken
@@ -757,9 +764,24 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
     }
     
     /* Listen for the next message */
-    HAL_UARTEx_ReceiveToIdle_IT(&hcom_uart[COM1], (uint8_t*)&rxbuf, 16);
+    HAL_UARTEx_ReceiveToIdle_IT(&hcom_uart[COM1], (uint8_t*)&com_buf, 16);
 
     portYIELD_FROM_ISR(higherPriorityTaskWoken);
+  } 
+  
+  else if (huart == &huart4) {
+      uart_buf[UART_BUF_SIZE - 1] = '\0';
+
+      // Notify GNSSTask
+      xTaskNotifyFromISR(
+        taskHandle2,
+        0,
+        eNoAction,
+        &higherPriorityTaskWoken
+      );
+
+      /* Listen for the next message */
+      HAL_UARTEx_ReceiveToIdle_IT(&huart4, (uint8_t*)&uart_buf, UART_BUF_SIZE - 1);
   }
 }
 /* USER CODE END 4 */

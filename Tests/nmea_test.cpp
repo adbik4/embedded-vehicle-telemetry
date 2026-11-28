@@ -31,9 +31,9 @@ TEST(NMEA_checksumTest, validateChecksum) {
 
 TEST(NMEA_test, RMC_parsing) {
     GPSdata_t GPS;
-    strncpy(buff_t, "$GPRMC,083559.00,A,4717.11437,N,00833.91522,E,0.004,77.52,091202,,,A,V*2D\r\n", BUFFSIZE);
+    strncpy(uart_buf, "$GPRMC,083559.00,A,4717.11437,N,00833.91522,E,0.004,77.52,091202,,,A,V*2D\r\n", UART_BUF_SIZE);
     ASSERT_EQ(findMessageId("RMC"), 0);
-    ASSERT_EQ(buff_t[0], '$');
+    ASSERT_EQ(uart_buf[0], '$');
 
     L76X_Extract_RMC(&GPS);
 

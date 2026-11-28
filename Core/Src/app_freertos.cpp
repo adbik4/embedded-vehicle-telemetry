@@ -219,24 +219,28 @@ void MX_FREERTOS_Init(void) {
 
   /* USER CODE BEGIN RTOS_QUEUES */
   /* add queues, ... */
-  ComDebugQueueHandle = osMessageQueueNew (DEBUG_QUEUE_LENGTH, DEBUG_MSG_SIZE, &ComDebugQueue_attributes);
+  #ifndef NDEBUG
+    ComDebugQueueHandle = osMessageQueueNew (DEBUG_QUEUE_LENGTH, DEBUG_MSG_SIZE, &ComDebugQueue_attributes);
+  #endif
   /* USER CODE END RTOS_QUEUES */
   /* creation of systemTask */
   systemTaskHandle = osThreadNew(StartSystemTask, NULL, &systemTask_attributes);
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
   ComExportTaskHandle = osThreadNew(StartComExportTask, NULL, &ComExportTask_attributes);
-  ComDebugTaskHandle = osThreadNew(StartComDebugTask, NULL, &ComDebugTask_attributes);
   SensorHubTaskHandle = osThreadNew(StartSensorHubTask, NULL, &SensorHubTask_attributes);
   GNSSTaskHandle = osThreadNew(StartGNSSTask, NULL, &GNSSTask_attributes);
   DisplayTaskHandle = osThreadNew(StartDisplayTask, NULL, &DisplayTask_attributes);
   InputManagerTaskHandle = osThreadNew(StartInputManagerTask, NULL, &InputManagerTask_attributes);
-
-  configASSERT(ComDebugTaskHandle != NULL);
   configASSERT(SensorHubTaskHandle != NULL);
   configASSERT(GNSSTaskHandle != NULL);
   configASSERT(DisplayTaskHandle != NULL);
   configASSERT(InputManagerTaskHandle != NULL);
+
+  #ifndef NDEBUG
+    ComDebugTaskHandle = osThreadNew(StartComDebugTask, NULL, &ComDebugTask_attributes);
+    configASSERT(ComDebugTaskHandle != NULL);
+  #endif
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
@@ -320,7 +324,15 @@ void StartGNSSTask(void *argument)
 
   for (;;)
   {
-    L76X_Receive_NMEA(&gps); // Blocking
+    // Wait for a message from the GNSS module
+    xTaskNotifyWait(
+      0,
+      UINT32_MAX,
+      NULL,
+      HAL_MAX_DELAY
+    );
+
+    L76X_Extract_RMC(&gps);
     Coordinates google_coors = L76X_Google_Coordinates(&gps);
     DMS_Coordinates dms_coors = Google2DMS(google_coors, gps.Lat_area, gps.Lon_area);
 
@@ -402,8 +414,6 @@ void StartInputManagerTask(void *argument)
 
 void StartComExportTask(void *argument)
 {
-  SystemState& system_state = SystemState::getInstance();
-
   // magic word: EXPORT_TLM
   etl::string<TELEMETRY_MSG_SIZE> msg = "(Received something on UART)\r\n";
 
