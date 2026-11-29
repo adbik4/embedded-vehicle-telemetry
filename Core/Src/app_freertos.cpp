@@ -22,9 +22,10 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-#include "App/system_state.hpp"
 #include "FreeRTOS.h"
+#include <flashdb.h>
 #include "custom_algobuild.h"
+#include "App/system_state.hpp"
 #include "App/settings.h"
 #include "App/utilities.hpp"
 
@@ -69,6 +70,18 @@ extern uint32_t Update100Hz;
 Button button1(ButtonId::B1);
 Button button2(ButtonId::B2);
 Button button3(ButtonId::B3);
+
+osThreadId_t StorageTaskHandle;
+uint32_t StorageTaskBuffer[ STORAGE_TASK_STACK_SIZE ];
+osStaticThreadDef_t StorageTaskControlBloc;
+const osThreadAttr_t StorageTask_attributes = {
+  .name = "StorageTask",
+  .cb_mem = &StorageTaskControlBloc,
+  .cb_size = sizeof(StorageTaskControlBloc),
+  .stack_mem = &StorageTaskBuffer[0],
+  .stack_size = sizeof(StorageTaskBuffer),
+  .priority = STORAGE_TASK_PRIO
+};
 
 osThreadId_t ComExportTaskHandle;
 uint32_t ComExportTaskBuffer[ COM_EXPORT_TASK_STACK_SIZE ];
@@ -170,7 +183,7 @@ const osThreadAttr_t systemTask_attributes = {
 
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
-
+void StartStorageTask(void *argument);
 void StartComExportTask(void *argument);
 void StartComDebugTask(void *argument);
 void StartSensorHubTask(void *argument);
@@ -227,6 +240,7 @@ void MX_FREERTOS_Init(void) {
   systemTaskHandle = osThreadNew(StartSystemTask, NULL, &systemTask_attributes);
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
+  StorageTaskHandle = osThreadNew(StartStorageTask, NULL, &StorageTask_attributes);
   ComExportTaskHandle = osThreadNew(StartComExportTask, NULL, &ComExportTask_attributes);
   SensorHubTaskHandle = osThreadNew(StartSensorHubTask, NULL, &SensorHubTask_attributes);
   GNSSTaskHandle = osThreadNew(StartGNSSTask, NULL, &GNSSTask_attributes);
@@ -282,6 +296,42 @@ void StartSystemTask(void *argument)
 
 /* Private application code --------------------------------------------------*/
 /* USER CODE BEGIN Application */
+void StartStorageTask(void *argument)
+{
+  // static struct fdb_tsdb tsdb = { 0 };
+
+  // static void lock(fdb_db_t db) {
+  //     __disable_irq();
+  // }
+
+  // static void unlock(fdb_db_t db) {
+  //     __enable_irq();
+  // }
+
+  // /* Set the lock and unlock callbacks */
+  // fdb_tsdb_control(&tsdb, FDB_TSDB_CTRL_SET_LOCK, lock);
+  // fdb_tsdb_control(&tsdb, FDB_TSDB_CTRL_SET_UNLOCK, unlock);
+
+  // /* Initialise the flashDB*/
+  // if (fdb_tsdb_init(&tsdb, "measurement_log", "fdb_tsdb1", get_time, sizeof(SystemState_t), NULL) != FDB_NO_ERR) {
+  //   PRINT_DEBUG("[Storage Task] Failed to initialise flashDB")
+  // }
+
+  // /* Enable circular entry mode */
+  // bool rollover = true;
+  // fdb_tsdb_control(
+  //     &tsdb,
+  //     FDB_TSDB_CTRL_SET_ROLLOVER,
+  //     &rollover
+  // );
+
+
+  for(;;)
+  {
+    vTaskDelay(pdMS_TO_TICKS(1000));
+  }
+}
+
 void StartComDebugTask(void *argument)
 {
   char msg[DEBUG_MSG_SIZE];

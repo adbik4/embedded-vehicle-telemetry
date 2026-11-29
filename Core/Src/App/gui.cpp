@@ -144,11 +144,10 @@ void DebugScreen::update_pages() {
 
     etl::string<MAX_FONT12_CAPACITY> timestamp{}, g_time{};
     etl::format_to(timestamp, "{}", state.timestamp_us);
-    etl::format_to(g_time, R"({} : {} : {} : {})",
+    etl::format_to(g_time, R"({} : {} : {})",
         state.gnss.time.h,
         state.gnss.time.m,
-        state.gnss.time.s,
-        state.gnss.time.ms
+        state.gnss.time.s
     );
 
     etl::string<MAX_FONT12_CAPACITY> yaw{}, pitch{}, roll{};

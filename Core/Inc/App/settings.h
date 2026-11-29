@@ -7,6 +7,7 @@
 #define DEBOUNCE_MS (6)
 
 #define SYSTEM_TASK_STACK_SIZE          (64)   // optimal - ??
+#define STORAGE_TASK_STACK_SIZE         (512)   // optimal - ??
 #define COM_EXPORT_TASK_STACK_SIZE      (1024)   // optimal - ??
 #define COM_DEBUG_TASK_STACK_SIZE       (100)   // optimal - 100
 #define SENSOR_HUB_TASK_STACK_SIZE      (865)   // optimal - 865
@@ -14,7 +15,8 @@
 #define DISPLAY_TASK_STACK_SIZE         (1536)   // optimal - 1536
 #define INPUT_MANAGER_TASK_STACK_SIZE   (62)   // optimal - 62
 
-#define SYSTEM_TASK_PRIO        ((osPriority_t) osPriorityNormal)
+#define SYSTEM_TASK_PRIO        ((osPriority_t) osPriorityNormal1)
+#define STORAGE_TASK_PRIO       ((osPriority_t) osPriorityNormal)
 #define COM_EXPORT_TASK_PRIO    ((osPriority_t) osPriorityLow3)
 #define COM_DEBUG_TASK_PRIO     ((osPriority_t) osPriorityLow2)
 #define SENSOR_HUB_TASK_PRIO    ((osPriority_t) osPriorityHigh)
@@ -29,5 +31,5 @@
 #define SCREEN_WIDTH    (296)
 #define SCREEN_HEIGHT   (152)
 
-constexpr char MAGIC_WORD[] ("EXPORT_TLM\r\n");
+const char MAGIC_WORD[] = ("EXPORT_TLM\r\n");
 #define MAGIC_WORD_SIZE strlen(MAGIC_WORD)

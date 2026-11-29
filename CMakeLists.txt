@@ -33,7 +33,33 @@ FetchContent_Declare(
   GIT_TAG        20.49.0
 )
 
+FetchContent_Declare(
+  flashdb
+  GIT_REPOSITORY https://github.com/armink/FlashDB
+  GIT_TAG        2.2.0
+)
+
 FetchContent_MakeAvailable(etl)
+FetchContent_MakeAvailable(flashdb)
+
+# FlashDB 2.2.0 does not define a top-level CMake target.
+add_library(flashdb STATIC
+    ${flashdb_SOURCE_DIR}/src/fdb.c
+    ${flashdb_SOURCE_DIR}/src/fdb_file.c
+    ${flashdb_SOURCE_DIR}/src/fdb_tsdb.c
+    ${flashdb_SOURCE_DIR}/src/fdb_utils.c
+    ${flashdb_SOURCE_DIR}/port/fal/src/fal_flash.c
+    ${flashdb_SOURCE_DIR}/port/fal/src/fal_partition.c
+    ${flashdb_SOURCE_DIR}/port/fal/src/fal_rtt.c
+    ${flashdb_SOURCE_DIR}/port/fal/src/fal.c
+    ${CMAKE_CURRENT_SOURCE_DIR}/Core/Src/App/fal_stm32u3_port.c
+)
+
+target_include_directories(flashdb PUBLIC
+    ${flashdb_SOURCE_DIR}/inc
+    ${flashdb_SOURCE_DIR}/port/fal/inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/Core/Inc/App
+)
 
 # Create an executable object type
 add_executable(${CMAKE_PROJECT_NAME})

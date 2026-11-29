@@ -10,7 +10,10 @@ target_include_directories(telemetry_app_lib PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../Middlewares/ST/STM32_MotionFX_Library/Inc
 )
 
-target_link_libraries(telemetry_app_lib PUBLIC etl::etl)
+target_link_libraries(telemetry_app_lib PUBLIC
+    etl::etl
+    flashdb
+)
 
 target_sources(telemetry_app_lib PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Src/App/utilities.cpp

@@ -48,7 +48,8 @@ MEMORY
   RAM3         (xrw) : ORIGIN = 0x20040000, LENGTH = 320K
   RAM4         (xrw) : ORIGIN = 0x20090000, LENGTH = 64K
   HSP_DATA_BRAM (rw) : ORIGIN = 0x200A0000, LENGTH = 16K
-  FLASH         (rx) : ORIGIN = 0x08000000, LENGTH = 2048K
+  FLASH         (rx) : ORIGIN = 0x08000000, LENGTH = 1024K
+  FLASHDB      (r)   : ORIGIN = 0x08100000, LENGTH = 1024K
 }
 /* Highest address of the user mode stack */
 _estack = ORIGIN(RAM) + LENGTH(RAM); /* end of "RAM" Ram type memory */

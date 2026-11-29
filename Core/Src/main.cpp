@@ -28,6 +28,7 @@
 #include "custom_algobuild.h"
 #include "io.hpp"
 #include "settings.h"
+#include "fdb_cfg.h"
 
 #include <atomic>
 #include <stdint.h>
