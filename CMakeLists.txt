@@ -58,8 +58,14 @@ add_library(flashdb STATIC
 target_include_directories(flashdb PUBLIC
     ${flashdb_SOURCE_DIR}/inc
     ${flashdb_SOURCE_DIR}/port/fal/inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/Core/Inc
     ${CMAKE_CURRENT_SOURCE_DIR}/Core/Inc/App
+    ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/STM32U3xx_HAL_Driver/Inc
+    ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/CMSIS/Device/ST/STM32U3xx/Include
+    ${CMAKE_CURRENT_SOURCE_DIR}/Drivers/CMSIS/Include
 )
+
+target_compile_definitions(flashdb PRIVATE USE_HAL_DRIVER STM32U3C5xx)
 
 # Create an executable object type
 add_executable(${CMAKE_PROJECT_NAME})

@@ -117,6 +117,96 @@ if ! grep -Eq '^#define MotionFX[[:space:]]+1([[:space:]]|$)' "$LIBRARIES_FILE";
         "$LIBRARIES_FILE"
 fi
 
+# Generate FlashDB configuration from the linker memory map.
+LD_FILE="$ROOT/STM32U3C5xx_FLASH.ld"
+FLASH_CFG_FILE="$ROOT/Core/Inc/App/flash_cfg.h"
+
+python3 - "$LD_FILE" "$FLASH_CFG_FILE" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+ld_file = Path(sys.argv[1])
+output = Path(sys.argv[2])
+
+if not ld_file.is_file():
+    raise SystemExit(f"Error: Linker script not found: {ld_file}")
+
+source = ld_file.read_text()
+
+def find_region(name):
+    pattern = (
+        rf'\b{re.escape(name)}\s*\([^)]*\)\s*:\s*'
+        rf'ORIGIN\s*=\s*(0x[0-9a-fA-F]+|\d+)\s*,\s*'
+        rf'LENGTH\s*=\s*(0x[0-9a-fA-F]+|\d+K?|\d+M?)'
+    )
+
+    match = re.search(pattern, source, re.IGNORECASE)
+
+    if not match:
+        raise ValueError(f"Memory region '{name}' not found.")
+
+    def parse_size(value):
+        value = value.upper()
+
+        if value.endswith("K"):
+            return int(value[:-1], 0) * 1024
+        if value.endswith("M"):
+            return int(value[:-1], 0) * 1024 * 1024
+
+        return int(value, 0)
+
+    return tuple(parse_size(v) for v in match.groups())
+
+
+flash_start, flash_length = find_region("FLASH")
+db_start, db_size = find_region("FLASHDB")
+
+# Validate memory layout.
+flash_end = flash_start + flash_length
+
+if db_size <= 0:
+    raise ValueError("FLASHDB size must be positive.")
+
+if db_start < flash_start or db_start + db_size > 0x08200000:
+    raise ValueError("FLASHDB partition is outside STM32U3C5 Flash.")
+
+if db_start % 4096 or db_size % 4096:
+    raise ValueError("FLASHDB must be aligned to 4 KB pages.")
+
+if db_start < flash_end and db_start + db_size > flash_start:
+    raise ValueError("FLASHDB overlaps the application FLASH region.")
+
+db_offset = db_start - 0x08000000
+
+content = f"""\
+#ifndef APP_FLASH_CFG_H
+#define APP_FLASH_CFG_H
+
+#include <stdint.h>
+#include <stddef.h>
+
+/* Automatically generated from {ld_file.name}. */
+/* Do not edit manually. */
+
+#define FLASHDB_START  0x{db_start:08X}UL
+#define FLASHDB_SIZE   0x{db_size:X}UL
+#define FLASHDB_OFFSET 0x{db_offset:X}UL
+#define PAGE_SIZE (4*1024)
+
+
+#endif /* APP_FLASH_CFG_H */
+"""
+
+output.parent.mkdir(parents=True, exist_ok=True)
+output.write_text(content)
+
+print(f"Generated {output}")
+print(f"  FLASHDB_START  = 0x{db_start:08X}")
+print(f"  FLASHDB_SIZE   = 0x{db_size:X} ({db_size // 1024} KB)")
+print(f"  FLASHDB_OFFSET = 0x{db_offset:X}")
+PY
+
 # Remove unnecessary files.
 rm -f \
     "$ROOT/Core/Src/main.c" \

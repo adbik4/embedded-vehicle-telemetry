@@ -1,6 +1,8 @@
 #include "custom_algobuild.h"
 #include "app_algobuild.h"
 
+#include "FreeRTOS.h"
+#include "task.h"
 #include "algo_builder.h"
 #include "ab_sensor_hub.h"
 #include "app_mems_int_pin_a_interface.h"
@@ -14,49 +16,10 @@ extern "C" {
 #define DEFAULT_UHCCR3_VAL  625 /* 10kHz/16 value */
 #define DEFAULT_UHCCR4_VAL  400 /* 10kHz/25 value */
 
-extern uint64_t StartTime;
 extern sensor_hub_data_t sensor_hub_data;
-
-/**
-  * @brief  Initializes DWT_Clock_Cycle_Count for DWT_GetTickUS function
-  * @retval Error DWT counter (1: clock cycle counter not started, 0: clock cycle counter works)
-  */
-static uint32_t DWT_Delay_Init(void)
-{
-  /* Disable TRC */
-  CoreDebug->DEMCR &= ~CoreDebug_DEMCR_TRCENA_Msk;
-
-  /* Enable TRC */
-  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
-
-  /* Disable clock cycle counter */
-  DWT->CTRL &= ~DWT_CTRL_CYCCNTENA_Msk;
-
-  /* Enable clock cycle counter */
-  DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
-
-  /* Reset the clock cycle counter value */
-  DWT->CYCCNT = 0;
-
-  /* Delay 1ms */
-  HAL_Delay(1);
-
-  /* Check if clock cycle counter has started */
-  if (DWT->CYCCNT)
-  {
-    return 0; /* Clock cycle counter started */
-  }
-  else
-  {
-    return 1; /* Clock cycle counter not started */
-  }
-}
 
 void AlgoBuilder_Init(void)
 {
-  /* Initialize cycle counter */
-  DWT_Delay_Init();
-
   /* Initialize input with interrupt for DRDY signal */
   set_mems_int_pin_a_exti();
 
@@ -81,8 +44,7 @@ void AlgoBuilder_Init(void)
   */
 void Time_Handler(void)
 {
-  // TODO: replace with freeRTOS
-  sensor_hub_data.timestamp_us = DWT_GetTickUS() - StartTime;
+  sensor_hub_data.timestamp_us = xTaskGetTickCount();
 }
 
 #ifdef __cplusplus

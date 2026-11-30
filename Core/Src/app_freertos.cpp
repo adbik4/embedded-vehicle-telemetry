@@ -23,12 +23,11 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "FreeRTOS.h"
-#include <flashdb.h>
 #include "custom_algobuild.h"
 #include "App/system_state.hpp"
 #include "App/settings.h"
 #include "App/utilities.hpp"
-
+#include "App/storage.hpp"
 #include "EPD_Test.h"
 #include "ab_sensor_hub.h"
 #include "cmsis_os2.h"
@@ -41,7 +40,7 @@
 #include "projdefs.h"
 #include "stm32u3xx_hal_def.h"
 #include "stm32u3xx_hal_gpio.h"
-
+#include <flashdb.h>
 #include <string.h>
 #include <atomic>
 
@@ -298,33 +297,10 @@ void StartSystemTask(void *argument)
 /* USER CODE BEGIN Application */
 void StartStorageTask(void *argument)
 {
-  // static struct fdb_tsdb tsdb = { 0 };
-
-  // static void lock(fdb_db_t db) {
-  //     __disable_irq();
-  // }
-
-  // static void unlock(fdb_db_t db) {
-  //     __enable_irq();
-  // }
-
-  // /* Set the lock and unlock callbacks */
-  // fdb_tsdb_control(&tsdb, FDB_TSDB_CTRL_SET_LOCK, lock);
-  // fdb_tsdb_control(&tsdb, FDB_TSDB_CTRL_SET_UNLOCK, unlock);
-
-  // /* Initialise the flashDB*/
-  // if (fdb_tsdb_init(&tsdb, "measurement_log", "fdb_tsdb1", get_time, sizeof(SystemState_t), NULL) != FDB_NO_ERR) {
-  //   PRINT_DEBUG("[Storage Task] Failed to initialise flashDB")
-  // }
-
-  // /* Enable circular entry mode */
-  // bool rollover = true;
-  // fdb_tsdb_control(
-  //     &tsdb,
-  //     FDB_TSDB_CTRL_SET_ROLLOVER,
-  //     &rollover
-  // );
-
+  static struct fdb_tsdb tsdb = { 0 };
+  if (!storage_init(&tsdb)) {
+    configASSERT(false);  // Initialisation failed
+  }
 
   for(;;)
   {

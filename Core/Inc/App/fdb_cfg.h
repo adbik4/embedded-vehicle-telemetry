@@ -4,11 +4,7 @@
 #include "stdint.h"
 #include "stddef.h"
 #include "settings.h"
-#include "fdb_cfg.h"
-
-#define FLASHDB_START  0x08100000UL
-#define FLASHDB_SIZE (1024*1024)
-#define BLOCK_SIZE (4*1024)
+#include "flash_cfg.h"
 
 #define FDB_USING_FAL_MODE
 #define FDB_USING_TSDB

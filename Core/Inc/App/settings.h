@@ -31,5 +31,5 @@
 #define SCREEN_WIDTH    (296)
 #define SCREEN_HEIGHT   (152)
 
-const char MAGIC_WORD[] = ("EXPORT_TLM\r\n");
+static const char MAGIC_WORD[] = "EXPORT_CSV\r\n";
 #define MAGIC_WORD_SIZE strlen(MAGIC_WORD)
