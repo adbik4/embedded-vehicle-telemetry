@@ -12,4 +12,5 @@
 #define FLASHDB_OFFSET 0x100000UL
 #define PAGE_SIZE (4*1024)
 
+
 #endif /* APP_FLASH_CFG_H */

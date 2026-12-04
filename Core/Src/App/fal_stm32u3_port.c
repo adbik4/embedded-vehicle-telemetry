@@ -129,8 +129,8 @@ static int erase(long offset, size_t size) {
 const struct fal_flash_dev stm32u3_internal_flash =
 {
     .name       = "stm32_internal",
-    .addr       = FLASHDB_START,
-    .len        = FLASHDB_SIZE,
+    .addr       = 0x08000000UL,
+    .len        = 2*1024*1024,
     .blk_size   = PAGE_SIZE,
     .ops        = {init, read, write, erase},
     .write_gran = FDB_WRITE_GRAN

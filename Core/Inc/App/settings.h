@@ -7,7 +7,7 @@
 #define DEBOUNCE_MS (6)
 
 #define SYSTEM_TASK_STACK_SIZE          (64)   // optimal - ??
-#define STORAGE_TASK_STACK_SIZE         (512)   // optimal - ??
+#define STORAGE_TASK_STACK_SIZE         (2048)   // optimal - ??
 #define COM_EXPORT_TASK_STACK_SIZE      (1024)   // optimal - ??
 #define COM_DEBUG_TASK_STACK_SIZE       (100)   // optimal - 100
 #define SENSOR_HUB_TASK_STACK_SIZE      (865)   // optimal - 865

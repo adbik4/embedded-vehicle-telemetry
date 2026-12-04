@@ -25,8 +25,8 @@ extern const struct fal_flash_dev stm32u3_internal_flash;
 /* partition table */
 #define FAL_PART_TABLE                                                                                          \
 {                                                                                                               \
-    {FAL_PART_MAGIC_WORD, "fdb_user1", "stm32_internal", FLASHDB_START,  FLASHDB_SIZE/2, 0},                    \
-    {FAL_PART_MAGIC_WORD, "fdb_user2", "stm32_internal", FLASHDB_START + FLASHDB_SIZE/2,  FLASHDB_SIZE/2, 0},   \
+    {FAL_PART_MAGIC_WORD, "fdb_user1", "stm32_internal", FLASHDB_OFFSET,  FLASHDB_SIZE/2, 0},                    \
+    {FAL_PART_MAGIC_WORD, "fdb_user2", "stm32_internal", FLASHDB_OFFSET + FLASHDB_SIZE/2,  FLASHDB_SIZE/2, 0},   \
 }
 #endif /* FAL_PART_HAS_TABLE_CFG */
 

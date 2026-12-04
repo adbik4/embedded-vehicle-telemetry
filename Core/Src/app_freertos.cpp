@@ -33,6 +33,7 @@
 #include "cmsis_os2.h"
 #include "algo_builder.h"
 #include "L76X.h"
+#include "fdb_def.h"
 #include "gui.hpp"
 #include "io.hpp"
 #include "main.h"
@@ -294,18 +295,51 @@ void StartSystemTask(void *argument)
 }
 
 /* Private application code --------------------------------------------------*/
+static bool query_callback(fdb_tsl_t tsl, void *arg)
+{
+    struct fdb_blob blob;
+    SystemState_t state{};
+    fdb_tsdb_t db = reinterpret_cast<fdb_tsdb_t>(arg);
+
+    fdb_blob_read((fdb_db_t) db, fdb_tsl_to_blob(tsl, fdb_blob_make(&blob, &state, sizeof(SystemState_t))));
+    printf("[query_callback] queried a TSL: time: %ld, internal_time: %ld, mag_fieldx: %.3f, y: %.3f, z: %.3f\n", tsl->time, state.timestamp_us, state.mag_field[0], state.mag_field[1], state.mag_field[2]);
+
+    return false;
+}
+
 /* USER CODE BEGIN Application */
 void StartStorageTask(void *argument)
 {
+  // TODO: Add mass erase command
+
+  SystemState& system_state = SystemState::getInstance();
+
+  /* Initialise Flash DB */
   static struct fdb_tsdb tsdb = { 0 };
   if (!storage_init(&tsdb)) {
-    configASSERT(false);  // Initialisation failed
+    configASSERT(false);
   }
 
-  for(;;)
+  struct fdb_blob blob{};
+
+  for(uint8_t i = 0; i < 10; i++)
   {
+    system_state.acquire();
+    auto state = system_state.getState();
+    system_state.release();
+
+    fdb_blob_make(&blob, &state, sizeof(SystemState_t));
+    if (fdb_tsl_append(&tsdb, &blob) != FDB_NO_ERR) {
+      PRINT_DEBUG("[StorageTask] FlashDB entry write error\r\n");
+    }
+
     vTaskDelay(pdMS_TO_TICKS(1000));
   }
+
+  /* query all TSL in TSDB by iterator */
+  fdb_tsl_iter(&tsdb, query_callback, &tsdb);
+
+  for(;;){ vTaskDelay(pdMS_TO_TICKS(1000));}
 }
 
 void StartComDebugTask(void *argument)

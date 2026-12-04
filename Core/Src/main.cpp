@@ -29,9 +29,12 @@
 #include "io.hpp"
 #include "settings.h"
 #include "fdb_cfg.h"
+#include "stm32u3xx_hal_def.h"
+#include "stm32u3xx_nucleo.h"
 
 #include <atomic>
 #include <stdint.h>
+#include <stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -162,6 +165,7 @@ int main(void)
   HAL_UARTEx_ReceiveToIdle_IT(&huart4, (uint8_t*)&uart_buf, UART_BUF_SIZE - 1);
 
   /* Start scheduler */
+  printf("Embedded Vehicle Telemetry initialised successfully.\r\n");
   osKernelStart();
 
   /* We should never get here as control is now taken by the scheduler */
@@ -784,6 +788,12 @@ void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
       /* Listen for the next message */
       HAL_UARTEx_ReceiveToIdle_IT(&huart4, (uint8_t*)&uart_buf, UART_BUF_SIZE - 1);
   }
+}
+
+/* Make printf() print to UART */
+int __io_putchar(int ch) {
+  HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)&ch, 1, HAL_MAX_DELAY);
+  return ch;
 }
 /* USER CODE END 4 */
 

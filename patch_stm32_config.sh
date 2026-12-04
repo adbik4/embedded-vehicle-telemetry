@@ -22,6 +22,7 @@ MAIN_FILE="$ROOT/Core/Src/main.cpp"
 sed -i \
     -e '/MX_Library_Init();/d' \
     -e '/MX_Library_Process();/d' \
+    -e '/osKernelStart();/i\  printf("Embedded Vehicle Telemetry initialised successfully.\\r\\n");' \
     "$MAIN_FILE"
 
 if ! grep -q 'STM32_PATCH_VCP_RX' "$MAIN_FILE"; then
