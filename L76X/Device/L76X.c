@@ -10,12 +10,7 @@
 #include <float.h>
 #include <stdbool.h>
 
-char const Temp[16]={'0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F'};
-
-static const double pi = 3.14159265358979324;
-static const double a = 6378245.0;
-static const double ee = 0.00669342162296594323;
-static const double x_pi = 3.14159265358979324 * 3000.0 / 180.0;
+char const hex_LUT[16]={'0','1','2','3','4','5','6','7','8','9','A','B','C','D','E','F'};
 
 extern char uart_buf[UART_BUF_SIZE];
 
@@ -45,67 +40,6 @@ int findMessageId(const char* id)
     return offset;
 }
 
-/******************************************************************************
-function:	
-	Latitude conversion
-******************************************************************************/
-static double transformLat(double x,double y)
-{
-	double ret = -100.0 + 2.0 * x + 3.0 * y + 0.2 * y * y + 0.1 * x * y + 0.2 *sqrt(abs(x));
-    ret += (20.0 * sin(6.0 * x * pi) + 20.0 * sin(2.0 * x * pi)) * 2.0 / 3.0;
-    ret += (20.0 * sin(y * pi) + 40.0 * sin(y / 3.0 * pi)) * 2.0 / 3.0;
-    ret += (160.0 * sin(y / 12.0 * pi) + 320 * sin(y * pi / 30.0)) * 2.0 / 3.0;
-    return ret;
-}
-
-/******************************************************************************
-function:	
-	Longitude conversion
-******************************************************************************/
-static double transformLon(double x,double y)
-{
-	double ret = 300.0 + x + 2.0 * y + 0.1 * x * x + 0.1 * x * y + 0.1 * sqrt(abs(x));
-    ret += (20.0 * sin(6.0 * x * pi) + 20.0 * sin(2.0 * x * pi)) * 2.0 / 3.0;
-    ret += (20.0 * sin(x * pi) + 40.0 * sin(x / 3.0 * pi)) * 2.0 / 3.0;
-    ret += (150.0 * sin(x / 12.0 * pi) + 300.0 * sin(x / 30.0 * pi)) * 2.0 / 3.0;
-    return ret;
-}
-
-/******************************************************************************
-function:	
-	GCJ-02 international standard converted to Baidu map BD-09 standard
-******************************************************************************/
-static Coordinates bd_encrypt(Coordinates gg)
-{
-	Coordinates bd;
-    double x = gg.Lon, y = gg.Lat;
-	double z = sqrt(x * x + y * y) + 0.00002 * sin(y * x_pi);
-	double theta = atan2(y, x) + 0.000003 * cos(x * x_pi);
-	bd.Lon = z * cos(theta) + 0.0065;
-	bd.Lat = z * sin(theta) + 0.006;
-	return bd;
-}
-
-/******************************************************************************
-function:	
-	GPS's WGS-84 standard is converted into GCJ-02 international standard
-******************************************************************************/
-static Coordinates transform(Coordinates gps)
-{
-	Coordinates gg;
-    double dLat = transformLat(gps.Lon - 105.0, gps.Lat - 35.0);
-    double dLon = transformLon(gps.Lon - 105.0, gps.Lat - 35.0);
-    double radLat = gps.Lat / 180.0 * pi;
-    double magic = sin(radLat);
-    magic = 1 - ee * magic * magic;
-    double sqrtMagic = sqrt(magic);
-    dLat = (dLat * 180.0) / ((a * (1 - ee)) / (magic * sqrtMagic) * pi);
-    dLon = (dLon * 180.0) / (a / sqrtMagic * cos(radLat) * pi);
-    gg.Lat = gps.Lat + dLat;
-    gg.Lon = gps.Lon + dLon;
-	return gg;
-}
-
 #ifndef UNIT_TEST
 /******************************************************************************
 function:	
@@ -126,8 +60,8 @@ void L76X_Send_Command(char *data)
         Check ^= data[i];       //Calculate the check value
     }
     //printf(" i = %d Check =%x \n", i, Check);
-    Check_char[0] = Temp[Check/16%16];
-    Check_char[1] = Temp[Check%16];
+    Check_char[0] = hex_LUT[Check/16%16];
+    Check_char[1] = hex_LUT[Check%16];
 		Check_char[2] = '\0';
    
 
@@ -393,7 +327,10 @@ void L76X_Extract_RMC(GPSdata_t* result) {
                 if (!verifyLat(dbl_val)) {
                     continue;
                 }
-                result->Lat = dbl_val;
+
+                double degrees = floor(dbl_val / 100.0);
+                double minutes = dbl_val - degrees * 100.0;
+                result->Lat = (int32_t)(llround((degrees + minutes / 60.0) * 1e7)); // store as fixed-point
 
             } else if (field == 4 && len > 0) {
                 /* LATITUDE DIRECTION: N = North, S = South */
@@ -411,7 +348,10 @@ void L76X_Extract_RMC(GPSdata_t* result) {
                 if (!verifyLon(dbl_val)) {
                     continue;
                 }
-                result->Lon = dbl_val;
+
+                double degrees = floor(dbl_val / 100.0);
+                double minutes = dbl_val - degrees * 100.0;
+                result->Lon = (int32_t)(llround((degrees + minutes / 60.0) * 1e7)); // store as fixed-point
 
             } else if (field == 6 && len > 0) {
                 /* LONGITUDE DIRECTION: W = West, E = East */
@@ -451,47 +391,22 @@ void L76X_Extract_RMC(GPSdata_t* result) {
 }
 
 /******************************************************************************
-function:	
-	Convert GPS latitude and longitude into Baidu map coordinates
-******************************************************************************/
-Coordinates L76X_Baidu_Coordinates(const GPSdata_t* data)
-{
-    Coordinates temp;
-    temp.Lat =((int)(data->Lat)) + (data->Lat - ((int)(data->Lat)))*100 / 60;
-    temp.Lon =((int)(data->Lon)) + (data->Lon - ((int)(data->Lon)))*100 / 60;
-    temp = transform(temp);
-    temp = bd_encrypt(temp);
-    return temp;
-}
-
-/******************************************************************************
-function:	
-	Convert GPS latitude and longitude into Google Maps coordinates
-******************************************************************************/
-Coordinates L76X_Google_Coordinates(const GPSdata_t* data)
-{
-    Coordinates temp;
-    temp.Lat = ((int)(data->Lat)) + (data->Lat - ((int)(data->Lat)))*100 / 60;
-    temp.Lon =((int)(data->Lon)) + (data->Lon - ((int)(data->Lon)))*100 / 60;
-    return temp;
-}
-
-/******************************************************************************
 function:
-	Convert Google Maps coordinates into human-readable
-    Degrees Minutes Seconds format
+	Convert the WGS-84 decimal format into human-readable
+    Degrees, Minutes, Seconds coordinates
 ******************************************************************************/
-DMS_Coordinates Google2DMS(Coordinates coors, char lat_area, char lon_area)
+DMS_Coordinates Decimal2DMS(const GPSdata_t* data)
 {
     DMS_Coordinates result = {};
-    result.Lat.Degrees = (uint16_t)(coors.Lat / 100.0);
-    result.Lat.Minutes = (uint16_t)(coors.Lat - result.Lat.Degrees * 100);
-    result.Lat.Seconds = (coors.Lat - result.Lat.Degrees * 100 - result.Lat.Minutes) * 60;
-    result.Lat.Area = lat_area;
 
-    result.Lon.Degrees = (uint16_t)(coors.Lon / 100.0);
-    result.Lon.Minutes = (uint16_t)(coors.Lon - result.Lon.Degrees * 100);
-    result.Lon.Seconds = (coors.Lon - result.Lon.Degrees * 100 - result.Lon.Minutes) * 60;
-    result.Lon.Area = lon_area;
+    result.Lat.Degrees = (int16_t)(data->Lat / (double)1e7);
+    result.Lat.Minutes = (int16_t)((data->Lat / (double)1e7 - result.Lat.Degrees) * 60);
+    result.Lat.Seconds = ((data->Lat / (double)1e7 - result.Lat.Degrees) * 60 - result.Lat.Minutes) * 60;
+    result.Lat.Area = data->Lat_area;
+
+    result.Lon.Degrees = (int16_t)(data->Lon / (double)1e7);
+    result.Lon.Minutes = (int16_t)((data->Lon / (double)1e7 - result.Lon.Degrees) * 60);
+    result.Lon.Seconds = ((data->Lon / (double)1e7 - result.Lon.Degrees) * 60 - result.Lon.Minutes) * 60;
+    result.Lon.Area = data->Lon_area;
     return result;
 }

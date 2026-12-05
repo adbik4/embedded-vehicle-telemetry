@@ -4,6 +4,8 @@
 #include <float.h>
 #include <stdbool.h>
 
+char uart_buf[UART_BUF_SIZE];
+
 TEST(NMEA_checksumTest, calculateChecksum) {
     char buf[] = "GPRMC,123519,A,4807.038,N,01131.000,E,022.4,084.4,230394,003.1,W";
     uint8_t check = NMEAChecksum(buf, 64);
@@ -42,9 +44,9 @@ TEST(NMEA_test, RMC_parsing) {
     ASSERT_EQ(GPS.Time.s, 59);
     ASSERT_EQ(GPS.Time.ms, 0);
     ASSERT_EQ(GPS.Status, 1);
-    EXPECT_FLOAT_EQ(GPS.Lat, 4717.11437);
+    ASSERT_EQ(GPS.Lat, 472852395);
     ASSERT_EQ((char)GPS.Lat_area, 'N');
-    EXPECT_FLOAT_EQ(GPS.Lon, 833.91522);
+    EXPECT_FLOAT_EQ(GPS.Lon, 85652537);
     ASSERT_EQ((char)GPS.Lon_area, 'E');
     EXPECT_FLOAT_EQ(GPS.Speed, 0.007408);
     ASSERT_EQ(GPS.Date.d, 9);
@@ -150,4 +152,23 @@ TEST(NMEA_convertersTest, ParseAsDouble) {
 TEST(NMEA_convertersTest, Convert2Kmph) {
     /* convert2Kmph */
     EXPECT_DOUBLE_EQ(convert2Kmph(10.0), 18.52);
+}
+
+TEST(NMEA_convertersTest, Convert2GoogleDMS) {
+    GPSdata_t GPS{
+        .Lat = 472852395,
+        .Lat_area = 'N',
+        .Lon = 85652537,
+        .Lon_area = 'E',
+    };
+
+    DMS_Coordinates coors = Decimal2DMS(&GPS);
+    ASSERT_EQ(coors.Lat.Degrees, 47);
+    ASSERT_EQ(coors.Lat.Minutes, 17);
+    EXPECT_FLOAT_EQ(coors.Lat.Seconds, 6.86220);
+    ASSERT_EQ(coors.Lat.Area, 'N');
+    ASSERT_EQ(coors.Lon.Degrees, 8);
+    ASSERT_EQ(coors.Lon.Minutes, 33);
+    EXPECT_FLOAT_EQ(coors.Lon.Seconds, 54.91332);
+    ASSERT_EQ(coors.Lon.Area, 'E');
 }

@@ -24,18 +24,11 @@ typedef struct {
 } MFX_State_t;
 
 typedef struct {
-    Date_t date;
-    UTC_Time_t time;
-    DMS_Coordinates coors; // DMS: Degrees Minutes Seconds
-    double speed;   // SOG: Speed Over Ground
-} GNSS_State_t;
-
-typedef struct {
     uint32_t timestamp_us;
     float_t angular_rate[3];
     float_t mag_field[3];
     MFX_State_t mfx;
-    GNSS_State_t gnss;
+    GPSdata_t gnss;
 } SystemState_t;
 
 

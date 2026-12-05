@@ -76,14 +76,14 @@ typedef struct {
 }Date_t;
 
 typedef struct {
-    UTC_Time_t Time;
-    UBYTE Status;   // 1:Successful positioning 0：Positioning failed
-	double Lat;     // GPS Latitude and longitude
+    UTC_Time_t Time;    // TODO: remove when the RTC is working
+    UBYTE Status;       // 1:Successful positioning 0：Positioning failed
+	int32_t Lat;        // WGS-84 decimal latitude and longitude
     char Lat_area;
-	double Lon;
+	int32_t Lon;
     char Lon_area;
     double Speed;   // SOG: Speed Over Ground
-    Date_t Date;
+    Date_t Date;    // TODO: remove when the RTC is working
 }GPSdata_t;
 
 typedef struct {
@@ -92,8 +92,8 @@ typedef struct {
 }Coordinates;
 
 typedef struct {
-    uint16_t Degrees;
-    uint16_t Minutes;
+    int16_t Degrees;
+    int16_t Minutes;
     double Seconds;
     char Area;
 }DMS_t;
@@ -127,7 +127,7 @@ int findMessageId(const char* id);
 void L76X_Send_Command(char *data);
 Coordinates L76X_Baidu_Coordinates(const GPSdata_t* data);
 Coordinates L76X_Google_Coordinates(const GPSdata_t* data);
-DMS_Coordinates Google2DMS(Coordinates coors, char lat_area, char lon_area);
+DMS_Coordinates Decimal2DMS(const GPSdata_t* data);
 void L76X_Extract_RMC(GPSdata_t* result);
 void L76X_Exit_BackupMode(void);
 

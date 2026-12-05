@@ -145,9 +145,9 @@ void DebugScreen::update_pages() {
     etl::string<MAX_FONT12_CAPACITY> timestamp{}, g_time{};
     etl::format_to(timestamp, "{}", state.timestamp_us);
     etl::format_to(g_time, R"({} : {} : {})",
-        state.gnss.time.h,
-        state.gnss.time.m,
-        state.gnss.time.s
+        state.gnss.Time.h,
+        state.gnss.Time.m,
+        state.gnss.Time.s
     );
 
     etl::string<MAX_FONT12_CAPACITY> yaw{}, pitch{}, roll{};
@@ -186,19 +186,20 @@ void DebugScreen::update_pages() {
     };
 
     etl::string<MAX_FONT12_CAPACITY> lat{}, lon{}, speed{};
+    DMS_Coordinates google = Decimal2DMS(&state.gnss);
     etl::format_to(lat, R"({}* {}' {:.3f}" {})",
-        state.gnss.coors.Lat.Degrees,
-        state.gnss.coors.Lat.Minutes, 
-        state.gnss.coors.Lat.Seconds, 
-        state.gnss.coors.Lat.Area
+        google.Lat.Degrees,
+        google.Lat.Minutes, 
+        google.Lat.Seconds, 
+        google.Lat.Area
     );
     etl::format_to(lon, R"({}* {}' {:.3f}" {})",
-        state.gnss.coors.Lon.Degrees,
-        state.gnss.coors.Lon.Minutes, 
-        state.gnss.coors.Lon.Seconds, 
-        state.gnss.coors.Lon.Area
+        google.Lon.Degrees,
+        google.Lon.Minutes, 
+        google.Lon.Seconds, 
+        google.Lon.Area
     );
-    etl::format_to(speed, "{:.3f}", state.gnss.speed);
+    etl::format_to(speed, "{:.3f}", state.gnss.Speed);
 
     etl::get<2>(_debug_page) = DebugPage3{
         Paragraph<float_t, 3> {

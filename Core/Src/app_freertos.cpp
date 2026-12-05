@@ -311,7 +311,7 @@ static bool query_callback(fdb_tsl_t tsl, void *arg)
 void StartStorageTask(void *argument)
 {
   // TODO: Add mass erase command
-
+  
   SystemState& system_state = SystemState::getInstance();
 
   /* Initialise Flash DB */
@@ -379,7 +379,7 @@ void StartSensorHubTask(void *argument)
 
 void StartGNSSTask(void *argument)
 {
-  GPSdata_t gps{};
+  GPSdata_t gnss{};
   SystemState& system_state = SystemState::getInstance();
 
   for (;;)
@@ -392,21 +392,13 @@ void StartGNSSTask(void *argument)
       HAL_MAX_DELAY
     );
 
-    L76X_Extract_RMC(&gps);
-    Coordinates google_coors = L76X_Google_Coordinates(&gps);
-    DMS_Coordinates dms_coors = Google2DMS(google_coors, gps.Lat_area, gps.Lon_area);
+    L76X_Extract_RMC(&gnss);
 
-    if (gps.Status == GPS_Status::OK) {
+    if (gnss.Status == GPS_Status::OK) {
       system_state.acquire();
       SystemState_t new_state = system_state.getState();
 
-      GNSS_State_t gnss {};
-      gnss.coors = dms_coors;
-      gnss.time = gps.Time;
-      gnss.speed = gps.Speed;
-      gnss.date = gps.Date;
-
-      new_state.gnss = gnss;
+      new_state.gnss = gnss;  // fill in the SystemState
 
       system_state.setState(new_state);
       system_state.release();

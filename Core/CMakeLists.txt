@@ -12,15 +12,22 @@ target_include_directories(telemetry_app_lib PUBLIC
 
 target_link_libraries(telemetry_app_lib PUBLIC
     etl::etl
-    flashdb
 )
 
 target_sources(telemetry_app_lib PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/Src/App/utilities.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Src/App/gui.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/Src/App/io.cpp
-    ${CMAKE_CURRENT_SOURCE_DIR}/Src/storage.cpp
 )
+
+if(TARGET flashdb)
+    target_sources(telemetry_app_lib PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}/Src/storage.cpp
+    )
+    target_link_libraries(telemetry_app_lib PUBLIC
+        flashdb
+    )
+endif()
 
 if(TARGET stm32cubemx)
     target_link_libraries(telemetry_app_lib PUBLIC stm32cubemx)
