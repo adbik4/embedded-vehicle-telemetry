@@ -10,6 +10,7 @@
 #define FDB_USING_TSDB
 #define FAL_PART_HAS_TABLE_CFG
 #define FDB_WRITE_GRAN (64)
+#define FAILED_ADDR 0xFFFFFFFF
 
 /* ===================== Flash device Configuration ========================= */
 extern const struct fal_flash_dev stm32u3_internal_flash;

@@ -1,8 +1,16 @@
 #include "storage.hpp"
+
+#include <etl/string.h>
+#include <etl/format.h>
 #include "App/system_state.hpp"
 #include "App/utilities.hpp"
 #include "FreeRTOS.h"
+#include "fdb_def.h"
+#include "settings.h"
 #include "task.h"
+#include <flashdb.h>
+
+extern struct fdb_tsdb tsdb;
 
 static void storage_lock(fdb_db_t db)
 {
@@ -49,3 +57,65 @@ bool storage_init(fdb_tsdb_t tsdb) {
 
     return true;
 }
+
+bool parser_callback(fdb_tsl_t tsl, void* arg) {
+  // TODO: add user ids
+
+  auto ctx = reinterpret_cast<IterationContext*>(arg);
+
+  struct fdb_blob blob{};
+  SystemState_t state{};
+
+  // extract the current database entry
+  fdb_blob_read((fdb_db_t)&tsdb, fdb_tsl_to_blob(tsl, fdb_blob_make(&blob, &state, sizeof(SystemState_t))));
+  
+  // parse and append it to the output buffer
+  etl::string<CSV_CHUNK_SIZE> entry;
+  etl::format_to(entry, "{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}\n",
+    tsl->time,
+    state.timestamp_us,
+    state.mfx.sensor_fusion.rotation[0],
+    state.mfx.sensor_fusion.rotation[1],
+    state.mfx.sensor_fusion.rotation[2],
+    state.mfx.sensor_fusion.heading,
+    state.gnss.Speed,
+    state.gnss.Lat,
+    state.gnss.Lat_area,
+    state.gnss.Lon,
+    state.gnss.Lon_area,
+    state.mfx.enable_6x,
+    state.mfx.sensor_fusion.linear_acceleration[0],
+    state.mfx.sensor_fusion.linear_acceleration[1],
+    state.mfx.sensor_fusion.linear_acceleration[2],
+    state.angular_rate[0],
+    state.angular_rate[1],
+    state.angular_rate[2],
+    state.mag_field[0],
+    state.mag_field[1],
+    state.mag_field[2]
+  );
+
+  if (ctx->out_buf->available() < entry.length()) {
+    ctx->last_timestamp = tsl->time - 1;
+    return true;  // interrupt db iteration so the ExportTask can flush the buffer
+  } 
+  else {
+    if (tsl->time == ctx->end_timestamp) {
+      ctx->finished = true;
+    }
+    ctx->out_buf->append(entry);
+  }
+
+  return false;
+}
+
+IterationContext::IterationContext(etl::string<CSV_CHUNK_SIZE>* out_buf) : out_buf(out_buf), last_timestamp(0), finished(false) {
+    clear_chunk();
+
+    /* Get the end timestamp */
+    fdb_tsdb_control(
+        &tsdb,
+        FDB_TSDB_CTRL_GET_LAST_TIME,
+        &end_timestamp
+    );
+};

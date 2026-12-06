@@ -7,8 +7,8 @@
 #endif
 
 #include "motion_fx.h"
-#include "etl/string.h"
 #include "settings.h"
+#include <etl/string.h>
 #include <cstdio>
 
 extern osMessageQueueId_t ComDebugQueueHandle;

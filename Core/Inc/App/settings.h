@@ -7,8 +7,8 @@
 #define DEBOUNCE_MS (6)
 
 #define SYSTEM_TASK_STACK_SIZE          (64)   // optimal - ??
-#define STORAGE_TASK_STACK_SIZE         (2048)   // optimal - ??
-#define COM_EXPORT_TASK_STACK_SIZE      (1024)   // optimal - ??
+#define STORAGE_TASK_STACK_SIZE         (1024)   // optimal - ??
+#define COM_EXPORT_TASK_STACK_SIZE      (2048)   // optimal - ??
 #define COM_DEBUG_TASK_STACK_SIZE       (100)   // optimal - 100
 #define SENSOR_HUB_TASK_STACK_SIZE      (865)   // optimal - 865
 #define GNSS_TASK_STACK_SIZE            (225)   // optimal - 225
@@ -26,7 +26,7 @@
 
 #define DEBUG_QUEUE_LENGTH      (16)
 #define DEBUG_MSG_SIZE          (100)
-#define TELEMETRY_MSG_SIZE      (512)
+#define CSV_CHUNK_SIZE      (256)
 
 #define SCREEN_WIDTH    (296)
 #define SCREEN_HEIGHT   (152)

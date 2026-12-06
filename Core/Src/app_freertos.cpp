@@ -42,6 +42,7 @@
 #include "stm32u3xx_hal_def.h"
 #include "stm32u3xx_hal_gpio.h"
 #include <flashdb.h>
+#include <stdint.h>
 #include <string.h>
 #include <atomic>
 
@@ -56,6 +57,7 @@ typedef StaticQueue_t osStaticMessageQDef_t;
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+extern struct fdb_tsdb tsdb;
 extern UART_HandleTypeDef hcom_uart[COMn];
 extern uint32_t Update100Hz;
 /* USER CODE END PD */
@@ -83,15 +85,15 @@ const osThreadAttr_t StorageTask_attributes = {
   .priority = STORAGE_TASK_PRIO
 };
 
-osThreadId_t ComExportTaskHandle;
-uint32_t ComExportTaskBuffer[ COM_EXPORT_TASK_STACK_SIZE ];
-osStaticThreadDef_t ComExportTaskControlBloc;
-const osThreadAttr_t ComExportTask_attributes = {
-  .name = "ComExportTask",
-  .cb_mem = &ComExportTaskControlBloc,
-  .cb_size = sizeof(ComExportTaskControlBloc),
-  .stack_mem = &ComExportTaskBuffer[0],
-  .stack_size = sizeof(ComExportTaskBuffer),
+osThreadId_t CSVExportTaskHandle;
+uint32_t CSVExportTaskBuffer[ COM_EXPORT_TASK_STACK_SIZE ];
+osStaticThreadDef_t CSVExportTaskControlBloc;
+const osThreadAttr_t CSVExportTask_attributes = {
+  .name = "CSVExportTask",
+  .cb_mem = &CSVExportTaskControlBloc,
+  .cb_size = sizeof(CSVExportTaskControlBloc),
+  .stack_mem = &CSVExportTaskBuffer[0],
+  .stack_size = sizeof(CSVExportTaskBuffer),
   .priority = COM_EXPORT_TASK_PRIO
 };
 
@@ -184,7 +186,7 @@ const osThreadAttr_t systemTask_attributes = {
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
 void StartStorageTask(void *argument);
-void StartComExportTask(void *argument);
+void StartCSVExportTask(void *argument);
 void StartComDebugTask(void *argument);
 void StartSensorHubTask(void *argument);
 void StartGNSSTask(void *argument);
@@ -241,7 +243,7 @@ void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
   StorageTaskHandle = osThreadNew(StartStorageTask, NULL, &StorageTask_attributes);
-  ComExportTaskHandle = osThreadNew(StartComExportTask, NULL, &ComExportTask_attributes);
+  CSVExportTaskHandle = osThreadNew(StartCSVExportTask, NULL, &CSVExportTask_attributes);
   SensorHubTaskHandle = osThreadNew(StartSensorHubTask, NULL, &SensorHubTask_attributes);
   GNSSTaskHandle = osThreadNew(StartGNSSTask, NULL, &GNSSTask_attributes);
   DisplayTaskHandle = osThreadNew(StartDisplayTask, NULL, &DisplayTask_attributes);
@@ -295,49 +297,27 @@ void StartSystemTask(void *argument)
 }
 
 /* Private application code --------------------------------------------------*/
-static bool query_callback(fdb_tsl_t tsl, void *arg)
-{
-    struct fdb_blob blob;
-    SystemState_t state{};
-    fdb_tsdb_t db = reinterpret_cast<fdb_tsdb_t>(arg);
-
-    fdb_blob_read((fdb_db_t) db, fdb_tsl_to_blob(tsl, fdb_blob_make(&blob, &state, sizeof(SystemState_t))));
-    printf("[query_callback] queried a TSL: time: %ld, internal_time: %ld, mag_fieldx: %.3f, y: %.3f, z: %.3f\n", tsl->time, state.timestamp_us, state.mag_field[0], state.mag_field[1], state.mag_field[2]);
-
-    return false;
-}
-
 /* USER CODE BEGIN Application */
 void StartStorageTask(void *argument)
 {
   // TODO: Add mass erase command
   
   SystemState& system_state = SystemState::getInstance();
-
-  /* Initialise Flash DB */
-  static struct fdb_tsdb tsdb = { 0 };
-  if (!storage_init(&tsdb)) {
-    configASSERT(false);
-  }
-
   struct fdb_blob blob{};
 
-  for(uint8_t i = 0; i < 10; i++)
-  {
-    system_state.acquire();
-    auto state = system_state.getState();
-    system_state.release();
+  // for(;;)
+  // {
+  //   system_state.acquire();
+  //   auto state = system_state.getState();
+  //   system_state.release();
 
-    fdb_blob_make(&blob, &state, sizeof(SystemState_t));
-    if (fdb_tsl_append(&tsdb, &blob) != FDB_NO_ERR) {
-      PRINT_DEBUG("[StorageTask] FlashDB entry write error\r\n");
-    }
+  //   fdb_blob_make(&blob, &state, sizeof(SystemState_t));
+  //   if (fdb_tsl_append(&tsdb, &blob) != FDB_NO_ERR) {
+  //     PRINT_DEBUG("[StorageTask] FlashDB entry write error\r\n");
+  //   }
 
-    vTaskDelay(pdMS_TO_TICKS(1000));
-  }
-
-  /* query all TSL in TSDB by iterator */
-  fdb_tsl_iter(&tsdb, query_callback, &tsdb);
+  //   vTaskDelay(pdMS_TO_TICKS(1000));
+  // }
 
   for(;;){ vTaskDelay(pdMS_TO_TICKS(1000));}
 }
@@ -351,7 +331,7 @@ void StartComDebugTask(void *argument)
     /* Keep waiting for messages to display */
     if (osMessageQueueGet(ComDebugQueueHandle, msg, NULL, 1000) == osOK)
         {
-            HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)&msg, strlen(msg), HAL_MAX_DELAY);
+          HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)&msg, strlen(msg), HAL_MAX_DELAY);
         }
   }
 }
@@ -464,21 +444,46 @@ void StartInputManagerTask(void *argument)
   }
 }
 
-void StartComExportTask(void *argument)
+void StartCSVExportTask(void *argument)
 {
-  // magic word: EXPORT_TLM
-  etl::string<TELEMETRY_MSG_SIZE> msg = "(Received something on UART)\r\n";
+  etl::string<CSV_CHUNK_SIZE> csv_chunk{};
 
   for (;;)
   {
+    /* Wait for the magic word on UART */
     xTaskNotifyWait(
       0,
       UINT32_MAX,
       NULL,
       HAL_MAX_DELAY
     );
-    
-    HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)msg.c_str(), strlen(msg.c_str()), HAL_MAX_DELAY);
+
+    IterationContext ctx(&csv_chunk);
+
+    /* Insert metadata */
+    csv_chunk.append("__START(v01)__\n");
+    csv_chunk.append("unix_time;uid;sys_time;yaw;pitch;roll;heading;speed;lat;lat_area;lon;lon_area;enable_6x;accel_x;accel_y;accel_z;gyro_x;gyro_y;gyro_z;mag_x;mag_y;mag_z\n");
+    HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)csv_chunk.c_str(), csv_chunk.size(), HAL_MAX_DELAY);
+    ctx.clear_chunk();
+
+    /* query all TSL in TSDB by iterator and by time */
+    do {
+      fdb_tsl_iter_by_time(
+        &tsdb,
+        ctx.last_timestamp + 1,
+        ctx.end_timestamp,
+        parser_callback,
+        &ctx
+      );
+
+      HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)csv_chunk.c_str(), csv_chunk.size(), HAL_MAX_DELAY);
+      ctx.clear_chunk();
+    } while (!ctx.finished);
+
+    /* Insert footer */
+    csv_chunk.append("__END__\n");
+    HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)csv_chunk.c_str(), csv_chunk.size(), HAL_MAX_DELAY);
+    ctx.clear_chunk();
   }
 }
 /* USER CODE END Application */

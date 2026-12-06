@@ -31,6 +31,7 @@
 #include "fdb_cfg.h"
 #include "stm32u3xx_hal_def.h"
 #include "stm32u3xx_nucleo.h"
+#include "storage.hpp"
 
 #include <atomic>
 #include <stdint.h>
@@ -42,7 +43,7 @@
 extern UART_HandleTypeDef hcom_uart[COMn];
 extern UART_HandleTypeDef huart4;
 extern osThreadId_t InputManagerTaskHandle;
-extern osThreadId_t ComExportTaskHandle;
+extern osThreadId_t CSVExportTaskHandle;
 extern osThreadId_t GNSSTaskHandle;
 /* USER CODE END PTD */
 
@@ -73,6 +74,7 @@ TIM_HandleTypeDef htim4;
 UART_HandleTypeDef huart4;
 
 /* USER CODE BEGIN PV */
+struct fdb_tsdb tsdb = { 0 };
 char com_buf[MAGIC_WORD_SIZE];
 char uart_buf[UART_BUF_SIZE];
 
@@ -132,6 +134,11 @@ int main(void)
   /* USER CODE BEGIN 2 */
   AlgoBuilder_Init();
   L76X_DEV_Module_Init();
+
+  /* Initialise Flash DB */
+  if (!storage_init(&tsdb)) {
+    Error_Handler();
+  }
   /* USER CODE END 2 */
 
   /* Init scheduler */
@@ -752,9 +759,9 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin) {
 
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
   BaseType_t higherPriorityTaskWoken = pdFALSE;
-  TaskHandle_t taskHandle1 = reinterpret_cast<TaskHandle_t>(ComExportTaskHandle);
+  TaskHandle_t taskHandle1 = reinterpret_cast<TaskHandle_t>(CSVExportTaskHandle);
   TaskHandle_t taskHandle2 = reinterpret_cast<TaskHandle_t>(GNSSTaskHandle);
-  configASSERT(ComExportTaskHandle != nullptr && GNSSTaskHandle != nullptr);
+  configASSERT(CSVExportTaskHandle != nullptr && GNSSTaskHandle != nullptr);
 
   if (huart == &hcom_uart[COM1]) {
     // Detect the magic word
