@@ -8,6 +8,7 @@
 #include "fdb_def.h"
 #include "settings.h"
 #include "task.h"
+#include "clock.hpp"
 #include <flashdb.h>
 
 extern struct fdb_tsdb tsdb;
@@ -26,11 +27,7 @@ static void storage_unlock(fdb_db_t db)
 
 static fdb_time_t storage_get_time(void)
 {
-  // TODO: The time should be non-volatile. I could do this by making the timestamp RTC-based. 
-  // The RTC would run off of a CR2032 3.0V battery, which should last it a couple of years.
-  // The RTC's date will come from the GNSS module and it's time could be disciplined using the PPS signal.
-  // We'll use the System tick for now tho.
-  return (fdb_time_t)xTaskGetTickCount();
+  return (fdb_time_t)RTC_Get_Timestamp();
 }
 
 bool storage_init(fdb_tsdb_t tsdb) {

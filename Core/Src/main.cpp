@@ -26,16 +26,16 @@
 #include "L76X.h"
 #include "cmsis_os2.h"
 #include "custom_algobuild.h"
-#include "io.hpp"
-#include "settings.h"
-#include "fdb_cfg.h"
 #include "stm32u3xx_hal_def.h"
 #include "stm32u3xx_nucleo.h"
-#include "storage.hpp"
-
 #include <atomic>
 #include <stdint.h>
 #include <stdio.h>
+
+#include "io.hpp"
+#include "settings.h"
+#include "storage.hpp"
+
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -172,6 +172,7 @@ int main(void)
   HAL_UARTEx_ReceiveToIdle_IT(&huart4, (uint8_t*)&uart_buf, UART_BUF_SIZE - 1);
 
   /* Start scheduler */
+  printf("Embedded Vehicle Telemetry initialised successfully.\r\n");
   printf("Embedded Vehicle Telemetry initialised successfully.\r\n");
   osKernelStart();
 
@@ -344,7 +345,10 @@ static void MX_RTC_Init(void)
 {
 
   /* USER CODE BEGIN RTC_Init 0 */
-
+  /* Exit if the config has already been done */
+  if (HAL_RTCEx_BKUPRead(&hrtc, RTC_BKP_DR1) == 0xABBA) {
+    return;
+  }
   /* USER CODE END RTC_Init 0 */
 
   RTC_PrivilegeStateTypeDef privilegeState = {0};
@@ -405,7 +409,10 @@ static void MX_RTC_Init(void)
     Error_Handler();
   }
   /* USER CODE BEGIN RTC_Init 2 */
-
+  /* Store the magic word in the 1st backup register */
+  HAL_PWR_EnableBkUpAccess();
+  HAL_RTCEx_BKUPWrite(&hrtc, RTC_BKP_DR1, 0xABBA);
+  HAL_PWR_DisableBkUpAccess();
   /* USER CODE END RTC_Init 2 */
 
 }

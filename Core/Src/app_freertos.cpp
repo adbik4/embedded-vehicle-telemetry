@@ -24,18 +24,12 @@
 /* USER CODE BEGIN Includes */
 #include "FreeRTOS.h"
 #include "custom_algobuild.h"
-#include "App/system_state.hpp"
-#include "App/settings.h"
-#include "App/utilities.hpp"
-#include "App/storage.hpp"
-#include "EPD_Test.h"
 #include "ab_sensor_hub.h"
 #include "cmsis_os2.h"
 #include "algo_builder.h"
 #include "L76X.h"
 #include "fdb_def.h"
-#include "gui.hpp"
-#include "io.hpp"
+#include "fdb_cfg.h"
 #include "main.h"
 #include "portmacrocommon.h"
 #include "projdefs.h"
@@ -45,6 +39,14 @@
 #include <stdint.h>
 #include <string.h>
 #include <atomic>
+
+#include "App/system_state.hpp"
+#include "App/settings.h"
+#include "App/utilities.hpp"
+#include "App/storage.hpp"
+#include "App/clock.hpp"
+#include "gui.hpp"
+#include "io.hpp"
 
 /* USER CODE END Includes */
 
@@ -60,6 +62,7 @@ typedef StaticQueue_t osStaticMessageQDef_t;
 extern struct fdb_tsdb tsdb;
 extern UART_HandleTypeDef hcom_uart[COMn];
 extern uint32_t Update100Hz;
+extern RTC_HandleTypeDef hrtc;
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -291,6 +294,9 @@ void StartSystemTask(void *argument)
       sensor_hub_data.motion_fx_9x_enable = 1;
     }
 
+    /* Discipline the RTC using the GNSS reference */
+    RTC_Update_DateTime();
+
     vTaskDelayUntil(&xLastWakeTime, xPeriod);
   }
   /* USER CODE END systemTask */
@@ -302,24 +308,26 @@ void StartStorageTask(void *argument)
 {
   // TODO: Add mass erase command
   
+  TickType_t xLastWakeTime = xTaskGetTickCount();
+  const TickType_t xPeriod = pdMS_TO_TICKS(DB_WRITE_RATE_MS);
+
   SystemState& system_state = SystemState::getInstance();
   struct fdb_blob blob{};
 
-  // for(;;)
-  // {
-  //   system_state.acquire();
-  //   auto state = system_state.getState();
-  //   system_state.release();
+  for(;;)
+  {
+    system_state.acquire();
+    auto state = system_state.getState();
+    system_state.release();
 
-  //   fdb_blob_make(&blob, &state, sizeof(SystemState_t));
-  //   if (fdb_tsl_append(&tsdb, &blob) != FDB_NO_ERR) {
-  //     PRINT_DEBUG("[StorageTask] FlashDB entry write error\r\n");
-  //   }
+    fdb_blob_make(&blob, &state, sizeof(SystemState_t));
+    if (fdb_tsl_append(&tsdb, &blob) != FDB_NO_ERR) {
+      PRINT_DEBUG("[StorageTask] FlashDB entry write error\r\n");
+    }
 
-  //   vTaskDelay(pdMS_TO_TICKS(1000));
-  // }
+    vTaskDelayUntil(&xLastWakeTime, xPeriod);
+  }
 
-  for(;;){ vTaskDelay(pdMS_TO_TICKS(1000));}
 }
 
 void StartComDebugTask(void *argument)
@@ -378,7 +386,8 @@ void StartGNSSTask(void *argument)
       system_state.acquire();
       SystemState_t new_state = system_state.getState();
 
-      new_state.gnss = gnss;  // fill in the SystemState
+      new_state.timestamp_us = sensor_hub_data.timestamp_us;  // system time
+      new_state.gnss = gnss;                                  // GNSS datetime
 
       system_state.setState(new_state);
       system_state.release();

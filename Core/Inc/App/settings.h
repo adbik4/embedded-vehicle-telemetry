@@ -4,6 +4,7 @@
 #define USERNAME_B "User2"
 
 #define DISPLAY_REFRESH_RATE_MS (100)
+#define DB_WRITE_RATE_MS (1000)
 #define DEBOUNCE_MS (6)
 
 #define SYSTEM_TASK_STACK_SIZE          (64)   // optimal - ??
@@ -31,5 +32,5 @@
 #define SCREEN_WIDTH    (296)
 #define SCREEN_HEIGHT   (152)
 
-static const char MAGIC_WORD[] = "EXPORT_CSV\r\n";
+static const char MAGIC_WORD[] = "CSV_DUMP\r\n";
 #define MAGIC_WORD_SIZE strlen(MAGIC_WORD)

@@ -64,7 +64,6 @@ public:
     /* Copies the relevant variables from other parts of the system into the SystemState */
     void updateState() {
         assertAcquired();
-        _state.timestamp_us = sensor_hub_data.timestamp_us;
         memcpy(_state.angular_rate, sensor_hub_data.angular_rate, sizeof(_state.angular_rate));
         memcpy(_state.mag_field, sensor_hub_data.magnetic_field, sizeof(_state.mag_field));
 
