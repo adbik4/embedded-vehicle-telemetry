@@ -4,10 +4,11 @@
 #define USERNAME_B "User2"
 
 #define DISPLAY_REFRESH_RATE_MS (100)
+#define RTC_REFRESH_RATE_S (30)
 #define DB_WRITE_RATE_MS (1000)
 #define DEBOUNCE_MS (6)
 
-#define SYSTEM_TASK_STACK_SIZE          (64)   // optimal - ??
+#define SYSTEM_TASK_STACK_SIZE          (512)   // optimal - ??
 #define STORAGE_TASK_STACK_SIZE         (1024)   // optimal - ??
 #define COM_EXPORT_TASK_STACK_SIZE      (2048)   // optimal - ??
 #define COM_DEBUG_TASK_STACK_SIZE       (100)   // optimal - 100

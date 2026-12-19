@@ -28,8 +28,8 @@
 #include "cmsis_os2.h"
 #include "algo_builder.h"
 #include "L76X.h"
-#include "fdb_def.h"
 #include "fdb_cfg.h"
+#include "fdb_def.h"
 #include "main.h"
 #include "portmacrocommon.h"
 #include "projdefs.h"
@@ -279,6 +279,7 @@ void StartSystemTask(void *argument)
   /* USER CODE BEGIN systemTask */
   TickType_t xLastWakeTime = xTaskGetTickCount();
   const TickType_t xPeriod = pdMS_TO_TICKS(1000);
+  uint32_t rtc_counter{0};
 
   /* Infinite loop */
   for(;;)
@@ -295,7 +296,11 @@ void StartSystemTask(void *argument)
     }
 
     /* Discipline the RTC using the GNSS reference */
-    RTC_Update_DateTime();
+    if (rtc_counter % RTC_REFRESH_RATE_S == 0) {
+      RTC_Update_DateTime();
+    }
+
+    PRINT_DEBUG("UNIX timestamp: %lu\r\n", RTC_Get_Timestamp());
 
     vTaskDelayUntil(&xLastWakeTime, xPeriod);
   }

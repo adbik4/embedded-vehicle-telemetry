@@ -45,22 +45,23 @@
 
 /* USER CODE BEGIN Includes */
 /* Section where include file can be added */
+#ifdef __cplusplus
+extern "C" {
+#endif
 /* USER CODE END Includes */
 
 /* Ensure definitions are only used by the compiler, and not by the assembler. */
 #if defined(__ICCARM__) || defined(__ARMCC_VERSION) || defined(__GNUC__)
 #include <stdint.h>
-#ifdef __cplusplus
-extern "C" {
-#endif
 extern uint32_t SystemCoreClock;
 /* USER CODE BEGIN 0 */
+
 extern void configureTimerForRunTimeStats(void);
 extern unsigned long getRunTimeCounterValue(void);
-/* USER CODE END 0 */
 #ifdef __cplusplus
 }
 #endif
+/* USER CODE END 0 */
 #endif
 #ifndef CMSIS_device_header
 #define CMSIS_device_header "stm32u3xx.h"

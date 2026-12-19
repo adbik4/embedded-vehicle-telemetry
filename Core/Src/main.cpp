@@ -131,6 +131,7 @@ int main(void)
   MX_CRC_Init();
   MX_UART4_Init();
   MX_RTC_Init();
+  MX_TIM4_Init();
   /* USER CODE BEGIN 2 */
   AlgoBuilder_Init();
   L76X_DEV_Module_Init();
@@ -172,6 +173,7 @@ int main(void)
   HAL_UARTEx_ReceiveToIdle_IT(&huart4, (uint8_t*)&uart_buf, UART_BUF_SIZE - 1);
 
   /* Start scheduler */
+  printf("Embedded Vehicle Telemetry initialised successfully.\r\n");
   printf("Embedded Vehicle Telemetry initialised successfully.\r\n");
   printf("Embedded Vehicle Telemetry initialised successfully.\r\n");
   osKernelStart();
@@ -231,7 +233,8 @@ void SystemClock_Config(void)
 
   /** Initializes the CPU, AHB and APB buses clocks
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_LSI|RCC_OSCILLATORTYPE_MSIS;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_LSE|RCC_OSCILLATORTYPE_LSI|RCC_OSCILLATORTYPE_MSIS;
+  RCC_OscInitStruct.LSEState = RCC_LSE_ON_RTC_ONLY;
   RCC_OscInitStruct.LSIState = RCC_LSI_ON;
   RCC_OscInitStruct.LSIDiv = RCC_LSI_DIV1;
   RCC_OscInitStruct.MSISState = RCC_MSI_ON;
@@ -343,9 +346,9 @@ static void MX_GPDMA1_Init(void)
   */
 static void MX_RTC_Init(void)
 {
-
   /* USER CODE BEGIN RTC_Init 0 */
   /* Exit if the config has already been done */
+  HAL_PWR_EnableBkUpAccess();
   if (HAL_RTCEx_BKUPRead(&hrtc, RTC_BKP_DR1) == 0xABBA) {
     return;
   }
@@ -410,11 +413,9 @@ static void MX_RTC_Init(void)
   }
   /* USER CODE BEGIN RTC_Init 2 */
   /* Store the magic word in the 1st backup register */
-  HAL_PWR_EnableBkUpAccess();
   HAL_RTCEx_BKUPWrite(&hrtc, RTC_BKP_DR1, 0xABBA);
   HAL_PWR_DisableBkUpAccess();
   /* USER CODE END RTC_Init 2 */
-
 }
 
 /**
@@ -842,10 +843,9 @@ void Error_Handler(void)
   /* USER CODE BEGIN Error_Handler_Debug */
   /* User can add his own implementation to report the HAL error return state */
   __disable_irq();
+  BSP_LED_Toggle(LED_RED);
   while (1)
   {
-    BSP_LED_Toggle(LED_RED);
-    HAL_Delay(250);
   }
   /* USER CODE END Error_Handler_Debug */
 }
