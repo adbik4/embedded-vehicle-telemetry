@@ -66,6 +66,21 @@ struct Paragraph {
 };
 
 /* ----- Concrete Screens ----- */
+/* ----- MAIN SCREEN ----- */
+
+class MainScreen : public Singleton<MainScreen>, public ScreenState {
+private:
+    static constexpr std::array<const char*, 3> bottom_bar = {
+        USERNAME_A, USERNAME_B, "Debug"
+    };
+
+public:
+    MainScreen() : ScreenState(MainScreen::bottom_bar) {};
+    void init(GUI* gui) override;
+    void refresh(GUI* gui) override;
+    void processInput(GUI* gui) override;
+};
+
 /* ----- DEBUG SCREEN ----- */
 
 using DebugPage1 = etl::tuple<
@@ -109,36 +124,6 @@ public:
 #endif
     };
 
-    void init(GUI* gui) override;
-    void refresh(GUI* gui) override;
-    void processInput(GUI* gui) override;
-};
-
-/* ----- MAIN SCREEN ----- */
-
-class MainScreen : public Singleton<MainScreen>, public ScreenState {
-private:
-    static constexpr std::array<const char*, 3> bottom_bar = {
-        USERNAME_A, USERNAME_B, "Stats"
-    };
-
-public:
-    MainScreen() : ScreenState(MainScreen::bottom_bar) {};
-    void init(GUI* gui) override;
-    void refresh(GUI* gui) override;
-    void processInput(GUI* gui) override;
-};
-
-/* ----- STATS SCREEN ----- */
-
-class StatsScreen : public Singleton<StatsScreen>, public ScreenState {
-private:
-    static constexpr std::array<const char*, 3> bottom_bar = {
-        "Prev", "Next", "Debug"
-    };
-
-public:
-    StatsScreen() : ScreenState(StatsScreen::bottom_bar) {};
     void init(GUI* gui) override;
     void refresh(GUI* gui) override;
     void processInput(GUI* gui) override;

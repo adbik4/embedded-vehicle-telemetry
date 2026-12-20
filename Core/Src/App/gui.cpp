@@ -28,7 +28,7 @@
 using SystemState = MockSystemState;
 #endif
 
-extern SystemState system_state;
+static SystemState& system_state = SystemState::getInstance();
 
 #ifndef UNIT_TEST
     extern Button button1;
@@ -49,7 +49,7 @@ namespace gui {
 
 /* --------- GUI ---------- */
 
-GUI::GUI() : currentScreen(&DebugScreen::getInstance()) {
+GUI::GUI() : currentScreen(&MainScreen::getInstance()) {
     #if !defined(UNIT_TEST)
         if(EPD_DEV_Module_Init() != 0){
             PRINT_DEBUG("E-ink display initialisation failed.");
@@ -136,11 +136,74 @@ void GUI::refreshScreen() {
     }
 #endif
 
+/* ----- MAIN SCREEN ----- */
+
+/* Called once, after entering this screen  */
+void MainScreen::init(GUI* gui) {
+    (void)gui;  // unused
+    PRINT_DEBUG("Initialising Main Screen...\r\n");
+
+    MainScreen::refresh(gui);    
+}
+
+/* Called during each refresh cycle, before refreshing the screen */
+void MainScreen::processInput(GUI* gui) {
+    ScreenState* nextScreen = &(gui->getCurrentScreen());
+    
+    /* Decide on the next state */
+    if (button1.getState() == ButtonState::pressed) {
+        system_state.acquire();
+        system_state.setUid(0);
+        system_state.release();
+    }
+    else if (button2.getState() == ButtonState::pressed) {
+        system_state.acquire();
+        system_state.setUid(1);
+        system_state.release();
+    }
+    else if (button3.getState() == ButtonState::pressed) {
+        nextScreen = &(DebugScreen::getInstance());
+    }
+
+    /* Update screen if state has changed */
+    if (nextScreen != &(gui->getCurrentScreen())) {
+        gui->setScreen(nextScreen);
+    }
+
+    /* Clear button states */
+    button1.goIdle();
+    button2.goIdle();
+    button3.goIdle();
+}
+
+/* Called during each refresh cycle, after input processing */
+void MainScreen::refresh(GUI* gui) {
+    (void)gui;  // unused
+    PRINT_DEBUG("Refreshing Main Screen...\r\n");
+
+    #if !defined(UNIT_TEST)
+    Paint_Clear(WHITE);
+
+    GUI_DrawInputOptions(this);
+
+    system_state.acquire();
+    if (system_state.getState().uid == 0) {
+        Paint_DrawString_EN(SCREEN_WIDTH/2 - 100, SCREEN_HEIGHT/2 - 7, "User1", &Font24, BLACK, WHITE);
+        Paint_DrawString_EN(SCREEN_WIDTH/2 + 20, SCREEN_HEIGHT/2 - 3, "User2", &Font12, BLACK, WHITE);
+    }
+    else if (system_state.getState().uid == 1) {
+        Paint_DrawString_EN(SCREEN_WIDTH/2 - 100, SCREEN_HEIGHT/2 - 3, "User1", &Font12, BLACK, WHITE);
+        Paint_DrawString_EN(SCREEN_WIDTH/2 + 20, SCREEN_HEIGHT/2 - 7, "User2", &Font24, BLACK, WHITE);
+    }
+    system_state.release();
+
+    EPD_2IN66_Display(Canvas);
+#endif
+}
+
 /* ----- DEBUG SCREEN ----- */
 
 void DebugScreen::update_pages() {
-    SystemState& system_state = SystemState::getInstance();
-
     system_state.acquire();
     SystemState_t state = system_state.getState();
 
@@ -269,25 +332,7 @@ void DebugScreen::init(GUI* gui) {
     DebugScreen::refresh(gui);
 }
 
-void DebugScreen::refresh(GUI* gui) {
-    (void)gui;  // unused
-    PRINT_DEBUG("Refreshing Debug Screen...\r\n");
-
-#if !defined(UNIT_TEST)
-    Paint_Clear(WHITE);
-
-    GUI_DrawInputOptions(this);
-#endif
-#if !defined(UNIT_TEST)
-    update_pages();
-    draw_current_page();
-#endif
-
-#if !defined(UNIT_TEST)
-    EPD_2IN66_Display(Canvas);
-#endif
-}
-
+/* Called during each refresh cycle, before refreshing the screen  */
 void DebugScreen::processInput(GUI* gui) {
     ScreenState* nextScreen = &(gui->getCurrentScreen());
 
@@ -313,86 +358,19 @@ void DebugScreen::processInput(GUI* gui) {
     button3.goIdle();
 }
 
-/* ----- MAIN SCREEN ----- */
-
-void MainScreen::init(GUI* gui) {
+/* Called during each refresh cycle, after input processing */
+void DebugScreen::refresh(GUI* gui) {
     (void)gui;  // unused
-    PRINT_DEBUG("Initialising Main Screen...\r\n");
+    PRINT_DEBUG("Refreshing Debug Screen...\r\n");
 
 #if !defined(UNIT_TEST)
     Paint_Clear(WHITE);
 
     GUI_DrawInputOptions(this);
-    Paint_DrawString_EN(10, 0, "Main Screen", &Font24, BLACK, WHITE);
-#endif
-    
-#if !defined(UNIT_TEST)
+    update_pages();
+    draw_current_page();
     EPD_2IN66_Display(Canvas);
 #endif
-}
-
-void MainScreen::refresh(GUI* gui) {
-    (void)gui;  // unused
-    PRINT_DEBUG("Refreshing Main Screen...\r\n");
-}
-
-void MainScreen::processInput(GUI* gui) {
-    ScreenState* nextScreen = &(gui->getCurrentScreen());
-    
-    /* Decide on the next state */
-    if(button3.getState() == ButtonState::pressed) {
-        nextScreen = &(StatsScreen::getInstance());
-    }
-
-    /* Update screen if state has changed */
-    if(nextScreen != &(gui->getCurrentScreen())) {
-        gui->setScreen(nextScreen);
-    }
-
-    /* Clear button states */
-    button1.goIdle();
-    button2.goIdle();
-    button3.goIdle();
-}
-
-/* ----- STATS SCREEN ----- */
-
-void StatsScreen::init(GUI* gui) {
-    (void)gui;  // unused
-    PRINT_DEBUG("Initialising Stats Screen...\r\n");
-
-#if !defined(UNIT_TEST)
-    Paint_Clear(WHITE);
-
-    GUI_DrawInputOptions(this);
-    Paint_DrawString_EN(10, 0, "Stats Screen", &Font24, BLACK, WHITE);
-    
-    EPD_2IN66_Display(Canvas);
-#endif
-}
-
-void StatsScreen::refresh(GUI* gui) {
-    (void)gui;  // unused
-    PRINT_DEBUG("Refreshing Stats Screen...\r\n");
-}
-
-void StatsScreen::processInput(GUI* gui) {
-    ScreenState* nextScreen = &(gui->getCurrentScreen());
-    
-    /* Decide on the next state */
-    if(button3.getState() == ButtonState::pressed) {
-        nextScreen = &(DebugScreen::getInstance());
-    }
-
-    /* Update screen if state has changed */
-    if(nextScreen != &(gui->getCurrentScreen())) {
-        gui->setScreen(nextScreen);
-    }
-
-    /* Clear button states */
-    button1.goIdle();
-    button2.goIdle();
-    button3.goIdle();
 }
 
 } // namespace gui

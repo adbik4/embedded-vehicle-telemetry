@@ -76,6 +76,14 @@ public:
             _state.mfx.mag_cal = sensor_hub_data.mfx_magcal;
         }
     };
+
+    /* Directly sets the User Id after checking if it's valid */
+    void setUid(const uint8_t val) {
+        assertAcquired();
+        if (val < 2) {
+            _state.uid = val;
+        }
+    }
     
     /* Overwrites the SystemState with a new_state */
     void setState(const SystemState_t& new_state) {
