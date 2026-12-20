@@ -60,7 +60,6 @@ typedef StaticQueue_t osStaticMessageQDef_t;
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-extern struct fdb_tsdb tsdb;
 extern UART_HandleTypeDef hcom_uart[COMn];
 extern uint32_t Update100Hz;
 extern RTC_HandleTypeDef hrtc;
@@ -301,8 +300,6 @@ void StartSystemTask(void *argument)
       RTC_Update_DateTime();
     }
 
-    PRINT_DEBUG("UNIX timestamp: %lu\r\n", RTC_Get_Timestamp());
-
     rtc_counter++;
     vTaskDelayUntil(&xLastWakeTime, xPeriod);
   }
@@ -313,8 +310,6 @@ void StartSystemTask(void *argument)
 /* USER CODE BEGIN Application */
 void StartStorageTask(void *argument)
 {
-  // TODO: Add mass erase command
-  
   TickType_t xLastWakeTime = xTaskGetTickCount();
   const TickType_t xPeriod = pdMS_TO_TICKS(DB_WRITE_RATE_MS);
 
@@ -328,13 +323,25 @@ void StartStorageTask(void *argument)
     system_state.release();
 
     fdb_blob_make(&blob, &state, sizeof(SystemState_t));
-    if (fdb_tsl_append(&tsdb, &blob) != FDB_NO_ERR) {
-      PRINT_DEBUG("[StorageTask] FlashDB entry write error\r\n");
+
+    if(state.uid == 0) {
+      fdb_err_t user1_result = fdb_tsl_append(&tsdb_user1, &blob);
+      if (user1_result != FDB_NO_ERR) {
+        PRINT_DEBUG("[StorageTask] FlashDB user1 entry write error (%d)\r\n", user1_result);
+      }
+    }
+    else if (state.uid == 1) {
+      fdb_err_t user2_result = fdb_tsl_append(&tsdb_user2, &blob);
+      if (user2_result != FDB_NO_ERR) {
+        PRINT_DEBUG("[StorageTask] FlashDB user2 entry write error (%d)\r\n", user2_result);
+      }
+    }
+    else {
+        PRINT_DEBUG("[StorageTask] Unknown UID");
     }
 
     vTaskDelayUntil(&xLastWakeTime, xPeriod);
   }
-
 }
 
 void StartComDebugTask(void *argument)

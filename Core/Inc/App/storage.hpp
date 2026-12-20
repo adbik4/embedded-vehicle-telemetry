@@ -7,14 +7,18 @@
 class IterationContext {
 public:
     etl::string<CSV_CHUNK_SIZE>* out_buf;
+    fdb_tsdb_t db;
     fdb_time_t last_timestamp;
     fdb_time_t end_timestamp;
     bool finished;
 
-    IterationContext(etl::string<CSV_CHUNK_SIZE>* out_buf);
+    IterationContext(etl::string<CSV_CHUNK_SIZE>* out_buf, fdb_tsdb_t db);
 
     void clear_chunk() { out_buf->erase(out_buf->begin(), out_buf->end()); }
 };
 
-bool storage_init(fdb_tsdb_t tsdb);
+extern struct fdb_tsdb tsdb_user1;
+extern struct fdb_tsdb tsdb_user2;
+
+bool storage_init();
 bool parser_callback(fdb_tsl_t tsl, void* arg);

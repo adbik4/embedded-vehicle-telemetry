@@ -75,7 +75,6 @@ TIM_HandleTypeDef htim4;
 UART_HandleTypeDef huart4;
 
 /* USER CODE BEGIN PV */
-struct fdb_tsdb tsdb = { 0 };
 char com_buf[CMD_SIZE];
 char uart_buf[UART_BUF_SIZE];
 
@@ -138,7 +137,7 @@ int main(void)
   L76X_DEV_Module_Init();
 
   /* Initialise Flash DB */
-  if (!storage_init(&tsdb)) {
+  if (!storage_init()) {
     Error_Handler();
   }
   /* USER CODE END 2 */

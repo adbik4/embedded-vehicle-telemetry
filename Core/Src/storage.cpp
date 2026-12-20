@@ -11,7 +11,8 @@
 #include "clock.hpp"
 #include <flashdb.h>
 
-extern struct fdb_tsdb tsdb;
+struct fdb_tsdb tsdb_user1{};
+struct fdb_tsdb tsdb_user2{};
 
 static void storage_lock(fdb_db_t db)
 {
@@ -27,27 +28,24 @@ static void storage_unlock(fdb_db_t db)
 
 static fdb_time_t storage_get_time(void)
 {
+  // TODO: Once again change the timestamp system, since this one only allows for 1s granularity
+  // OR change the internal TSDB timestamp datatype
   return (fdb_time_t)RTC_Get_Timestamp();
 }
 
-bool storage_init(fdb_tsdb_t tsdb) {
+static bool initialize_tsdb(fdb_tsdb_t db, const char* name, const char* partition) {
     /* Set the lock and unlock callbacks */
-    fdb_tsdb_control(tsdb, FDB_TSDB_CTRL_SET_LOCK, (void *)storage_lock);
-    fdb_tsdb_control(tsdb, FDB_TSDB_CTRL_SET_UNLOCK, (void *)storage_unlock);
+    fdb_tsdb_control(db, FDB_TSDB_CTRL_SET_LOCK, (void *)storage_lock);
+    fdb_tsdb_control(db, FDB_TSDB_CTRL_SET_UNLOCK, (void *)storage_unlock);
 
-    /* Initialise the flashDB*/
-    if (fdb_tsdb_init(tsdb, "usr1_log", "fdb_user1", storage_get_time, sizeof(SystemState_t), NULL) != FDB_NO_ERR) {
-        return false;
-    }
-
-    if (fdb_tsdb_init(tsdb, "usr2_log", "fdb_user2", storage_get_time, sizeof(SystemState_t), NULL) != FDB_NO_ERR) {
+    if (fdb_tsdb_init(db, name, partition, storage_get_time, sizeof(SystemState_t), NULL) != FDB_NO_ERR) {
         return false;
     }
 
     /* Enable circular entry mode */
     bool rollover = true;
     fdb_tsdb_control(
-        tsdb,
+        db,
         FDB_TSDB_CTRL_SET_ROLLOVER,
         &rollover
     );
@@ -55,9 +53,12 @@ bool storage_init(fdb_tsdb_t tsdb) {
     return true;
 }
 
-bool parser_callback(fdb_tsl_t tsl, void* arg) {
-  // TODO: add user ids
+bool storage_init() {
+    return initialize_tsdb(&tsdb_user1, "usr1_log", "fdb_user1")
+        && initialize_tsdb(&tsdb_user2, "usr2_log", "fdb_user2");
+}
 
+bool parser_callback(fdb_tsl_t tsl, void* arg) {
   if (tsl->status == FDB_TSL_DELETED) {
     return false;
   }
@@ -68,12 +69,13 @@ bool parser_callback(fdb_tsl_t tsl, void* arg) {
   SystemState_t state{};
 
   // extract the current database entry
-  fdb_blob_read((fdb_db_t)&tsdb, fdb_tsl_to_blob(tsl, fdb_blob_make(&blob, &state, sizeof(SystemState_t))));
+  fdb_blob_read((fdb_db_t)ctx->db, fdb_tsl_to_blob(tsl, fdb_blob_make(&blob, &state, sizeof(SystemState_t))));
   
   // parse and append it to the output buffer
   etl::string<CSV_CHUNK_SIZE> entry;
-  etl::format_to(entry, "{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}\n",
+  etl::format_to(entry, "{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{};{}\n",
     tsl->time,
+    state.uid,
     state.timestamp_us,
     state.mfx.sensor_fusion.rotation[0],
     state.mfx.sensor_fusion.rotation[1],
@@ -110,12 +112,12 @@ bool parser_callback(fdb_tsl_t tsl, void* arg) {
   return false;
 }
 
-IterationContext::IterationContext(etl::string<CSV_CHUNK_SIZE>* out_buf) : out_buf(out_buf), last_timestamp(0), finished(false) {
+IterationContext::IterationContext(etl::string<CSV_CHUNK_SIZE>* out_buf, fdb_tsdb_t db) : out_buf(out_buf), db(db), last_timestamp(0), finished(false) {
     clear_chunk();
 
     /* Get the end timestamp */
     fdb_tsdb_control(
-        &tsdb,
+        db,
         FDB_TSDB_CTRL_GET_LAST_TIME,
         &end_timestamp
     );
