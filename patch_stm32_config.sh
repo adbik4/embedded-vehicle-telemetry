@@ -1,5 +1,5 @@
-
 #!/bin/bash
+
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -214,3 +214,5 @@ rm -f \
     "$ROOT/Core/Src/app_freertos.c"
 
 echo "STM32 patches applied successfully."
+echo ""
+echo "Remember to revert changes to app_algobuilder.c :)"

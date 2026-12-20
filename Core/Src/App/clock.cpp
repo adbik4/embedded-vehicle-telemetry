@@ -40,8 +40,7 @@ static uint32_t rtc_to_unix_timestamp(const RTC_DateTypeDef *date, const RTC_Tim
 static bool is_GNSS_DateTimeValid(const SystemState_t* state) {
     return ((xTaskGetTickCount() - state->timestamp_us) <= time_margin) &&                      /* recent enough? */
     ((state->gnss.Time.h != 0) || (state->gnss.Time.m != 0) || (state->gnss.Time.s != 0)) &&    /* non NULL? */
-    (state->gnss.Date.y >= 2026);                                                               /* not from the past? */
-
+    (state->gnss.Date.y >= 26);                                                                 /* not from the past? */
 }
 
 /* Updates the RTC clock based on GNSS from the system state */
