@@ -114,7 +114,7 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
-
+  HAL_PWR_EnableBkUpAccess();
   /* USER CODE END Init */
 
   /* Configure the system clock */
@@ -173,8 +173,6 @@ int main(void)
   HAL_UARTEx_ReceiveToIdle_IT(&huart4, (uint8_t*)&uart_buf, UART_BUF_SIZE - 1);
 
   /* Start scheduler */
-  printf("Embedded Vehicle Telemetry initialised successfully.\r\n");
-  printf("Embedded Vehicle Telemetry initialised successfully.\r\n");
   printf("Embedded Vehicle Telemetry initialised successfully.\r\n");
   osKernelStart();
 
@@ -347,11 +345,7 @@ static void MX_GPDMA1_Init(void)
 static void MX_RTC_Init(void)
 {
   /* USER CODE BEGIN RTC_Init 0 */
-  /* Exit if the config has already been done */
-  HAL_PWR_EnableBkUpAccess();
-  if (HAL_RTCEx_BKUPRead(&hrtc, RTC_BKP_DR1) == 0xABBA) {
-    return;
-  }
+
   /* USER CODE END RTC_Init 0 */
 
   RTC_PrivilegeStateTypeDef privilegeState = {0};
@@ -388,7 +382,10 @@ static void MX_RTC_Init(void)
   }
 
   /* USER CODE BEGIN Check_RTC_BKUP */
-
+  /* Exit if the date is already set */
+  if (HAL_RTCEx_BKUPRead(&hrtc, RTC_BKP_DR0) == 0xABBA) {
+    return;
+  }
   /* USER CODE END Check_RTC_BKUP */
 
   /** Initialize RTC and set the Time and Date
@@ -413,8 +410,7 @@ static void MX_RTC_Init(void)
   }
   /* USER CODE BEGIN RTC_Init 2 */
   /* Store the magic word in the 1st backup register */
-  HAL_RTCEx_BKUPWrite(&hrtc, RTC_BKP_DR1, 0xABBA);
-  HAL_PWR_DisableBkUpAccess();
+  HAL_RTCEx_BKUPWrite(&hrtc, RTC_BKP_DR0, 0xABBA);
   /* USER CODE END RTC_Init 2 */
 }
 

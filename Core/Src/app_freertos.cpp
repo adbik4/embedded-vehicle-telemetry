@@ -302,6 +302,7 @@ void StartSystemTask(void *argument)
 
     PRINT_DEBUG("UNIX timestamp: %lu\r\n", RTC_Get_Timestamp());
 
+    rtc_counter++;
     vTaskDelayUntil(&xLastWakeTime, xPeriod);
   }
   /* USER CODE END systemTask */

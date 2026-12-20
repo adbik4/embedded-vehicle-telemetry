@@ -17,9 +17,11 @@
     #include "EPD_DEV_Config.h"
     #include "GUI_Paint.h"
     #include "cmsis_os2.h"
+    #include "stm32u3xx_hal.h"
     #include <stdlib.h>
 
     extern osMessageQueueId_t ComDebugQueueHandle;
+    extern RTC_HandleTypeDef hrtc;
 #endif
 
 #ifdef UNIT_TEST
@@ -142,12 +144,21 @@ void DebugScreen::update_pages() {
     system_state.acquire();
     SystemState_t state = system_state.getState();
 
-    etl::string<MAX_FONT12_CAPACITY> timestamp{}, g_time{};
-    etl::format_to(timestamp, "{}", state.timestamp_us);
+    RTC_TimeTypeDef sTime = {0};
+    RTC_DateTypeDef sDate = {0};
+    HAL_RTC_GetDate(&hrtc, &sDate, RTC_FORMAT_BIN);
+    HAL_RTC_GetTime(&hrtc, &sTime, RTC_FORMAT_BIN);
+
+    etl::string<MAX_FONT12_CAPACITY> date{}, g_time{};
+    etl::format_to(date, R"({}.{}.{})", 
+        sDate.Date,
+        sDate.Month,
+        sDate.Year + 2000
+    );
     etl::format_to(g_time, R"({} : {} : {})",
-        state.gnss.Time.h,
-        state.gnss.Time.m,
-        state.gnss.Time.s
+        sTime.Hours,
+        sTime.Minutes,
+        sTime.Seconds
     );
 
     etl::string<MAX_FONT12_CAPACITY> yaw{}, pitch{}, roll{};
@@ -157,9 +168,9 @@ void DebugScreen::update_pages() {
 
     etl::get<0>(_debug_page) = DebugPage1{
         Paragraph<etl::string<MAX_FONT12_CAPACITY>, 2> {
-            "System Time",
-            {{{"timestamp", timestamp},
-            {"global time", g_time}}}
+            "Real Time Clock",
+            {{{"RTC date", date},
+            {"RTC time", g_time}}}
         },
         Paragraph<etl::string<MAX_FONT12_CAPACITY>, 4> {
             "Sensor Fusion",
