@@ -35,16 +35,17 @@
 #include "projdefs.h"
 #include "stm32u3xx_hal_def.h"
 #include "stm32u3xx_hal_gpio.h"
+#include <array>
 #include <flashdb.h>
 #include <stdint.h>
 #include <string.h>
-#include <atomic>
 
 #include "App/system_state.hpp"
 #include "App/settings.h"
 #include "App/utilities.hpp"
 #include "App/storage.hpp"
 #include "App/clock.hpp"
+#include "App/COMmands.hpp"
 #include "gui.hpp"
 #include "io.hpp"
 
@@ -88,15 +89,15 @@ const osThreadAttr_t StorageTask_attributes = {
   .priority = STORAGE_TASK_PRIO
 };
 
-osThreadId_t CSVExportTaskHandle;
-uint32_t CSVExportTaskBuffer[ COM_EXPORT_TASK_STACK_SIZE ];
-osStaticThreadDef_t CSVExportTaskControlBloc;
-const osThreadAttr_t CSVExportTask_attributes = {
-  .name = "CSVExportTask",
-  .cb_mem = &CSVExportTaskControlBloc,
-  .cb_size = sizeof(CSVExportTaskControlBloc),
-  .stack_mem = &CSVExportTaskBuffer[0],
-  .stack_size = sizeof(CSVExportTaskBuffer),
+osThreadId_t COMmandHandlerTaskHandle;
+uint32_t COMmandHandlerTaskBuffer[ COM_EXPORT_TASK_STACK_SIZE ];
+osStaticThreadDef_t COMmandHandlerTaskControlBloc;
+const osThreadAttr_t COMmandHandlerTask_attributes = {
+  .name = "COMmandHandlerTask",
+  .cb_mem = &COMmandHandlerTaskControlBloc,
+  .cb_size = sizeof(COMmandHandlerTaskControlBloc),
+  .stack_mem = &COMmandHandlerTaskBuffer[0],
+  .stack_size = sizeof(COMmandHandlerTaskBuffer),
   .priority = COM_EXPORT_TASK_PRIO
 };
 
@@ -189,7 +190,7 @@ const osThreadAttr_t systemTask_attributes = {
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
 void StartStorageTask(void *argument);
-void StartCSVExportTask(void *argument);
+void StartCOMmandHandlerTask(void *argument);
 void StartComDebugTask(void *argument);
 void StartSensorHubTask(void *argument);
 void StartGNSSTask(void *argument);
@@ -246,7 +247,7 @@ void MX_FREERTOS_Init(void) {
   /* USER CODE BEGIN RTOS_THREADS */
   /* add threads, ... */
   StorageTaskHandle = osThreadNew(StartStorageTask, NULL, &StorageTask_attributes);
-  CSVExportTaskHandle = osThreadNew(StartCSVExportTask, NULL, &CSVExportTask_attributes);
+  COMmandHandlerTaskHandle = osThreadNew(StartCOMmandHandlerTask, NULL, &COMmandHandlerTask_attributes);
   SensorHubTaskHandle = osThreadNew(StartSensorHubTask, NULL, &SensorHubTask_attributes);
   GNSSTaskHandle = osThreadNew(StartGNSSTask, NULL, &GNSSTask_attributes);
   DisplayTaskHandle = osThreadNew(StartDisplayTask, NULL, &DisplayTask_attributes);
@@ -459,46 +460,21 @@ void StartInputManagerTask(void *argument)
   }
 }
 
-void StartCSVExportTask(void *argument)
+void StartCOMmandHandlerTask(void *argument)
 {
-  etl::string<CSV_CHUNK_SIZE> csv_chunk{};
+  uint32_t cmd_code;
 
   for (;;)
   {
-    /* Wait for the magic word on UART */
+    /* Wait any command from UART */
     xTaskNotifyWait(
       0,
       UINT32_MAX,
-      NULL,
+      &cmd_code,
       HAL_MAX_DELAY
     );
 
-    IterationContext ctx(&csv_chunk);
-
-    /* Insert metadata */
-    csv_chunk.append("__START(v01)__\n");
-    csv_chunk.append("unix_time;uid;sys_time;yaw;pitch;roll;heading;speed;lat;lat_area;lon;lon_area;enable_6x;accel_x;accel_y;accel_z;gyro_x;gyro_y;gyro_z;mag_x;mag_y;mag_z\n");
-    HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)csv_chunk.c_str(), csv_chunk.size(), HAL_MAX_DELAY);
-    ctx.clear_chunk();
-
-    /* query all TSL in TSDB by iterator and by time */
-    do {
-      fdb_tsl_iter_by_time(
-        &tsdb,
-        ctx.last_timestamp + 1,
-        ctx.end_timestamp,
-        parser_callback,
-        &ctx
-      );
-
-      HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)csv_chunk.c_str(), csv_chunk.size(), HAL_MAX_DELAY);
-      ctx.clear_chunk();
-    } while (!ctx.finished);
-
-    /* Insert footer */
-    csv_chunk.append("__END__\n");
-    HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)csv_chunk.c_str(), csv_chunk.size(), HAL_MAX_DELAY);
-    ctx.clear_chunk();
+    cmdlist.at(cmd_code).handler();
   }
 }
 /* USER CODE END Application */

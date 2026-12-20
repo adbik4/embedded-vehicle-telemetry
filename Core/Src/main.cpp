@@ -35,6 +35,7 @@
 #include "io.hpp"
 #include "settings.h"
 #include "storage.hpp"
+#include "COMmands.hpp"
 
 /* USER CODE END Includes */
 
@@ -43,7 +44,7 @@
 extern UART_HandleTypeDef hcom_uart[COMn];
 extern UART_HandleTypeDef huart4;
 extern osThreadId_t InputManagerTaskHandle;
-extern osThreadId_t CSVExportTaskHandle;
+extern osThreadId_t COMmandHandlerTaskHandle;
 extern osThreadId_t GNSSTaskHandle;
 /* USER CODE END PTD */
 
@@ -75,7 +76,7 @@ UART_HandleTypeDef huart4;
 
 /* USER CODE BEGIN PV */
 struct fdb_tsdb tsdb = { 0 };
-char com_buf[MAGIC_WORD_SIZE];
+char com_buf[CMD_SIZE];
 char uart_buf[UART_BUF_SIZE];
 
 /* USER CODE END PV */
@@ -763,20 +764,21 @@ void HAL_GPIO_EXTI_Falling_Callback(uint16_t GPIO_Pin) {
 
 void HAL_UARTEx_RxEventCallback(UART_HandleTypeDef *huart, uint16_t Size) {
   BaseType_t higherPriorityTaskWoken = pdFALSE;
-  TaskHandle_t taskHandle1 = reinterpret_cast<TaskHandle_t>(CSVExportTaskHandle);
+  TaskHandle_t taskHandle1 = reinterpret_cast<TaskHandle_t>(COMmandHandlerTaskHandle);
   TaskHandle_t taskHandle2 = reinterpret_cast<TaskHandle_t>(GNSSTaskHandle);
-  configASSERT(CSVExportTaskHandle != nullptr && GNSSTaskHandle != nullptr);
+  configASSERT(COMmandHandlerTaskHandle != nullptr && GNSSTaskHandle != nullptr);
 
   if (huart == &hcom_uart[COM1]) {
-    // Detect the magic word
-    if (!memcmp(com_buf, MAGIC_WORD, sizeof(com_buf))) {
-      // Notify COMExportTask
-      xTaskNotifyFromISR(
-        taskHandle1,
-        0,
-        eNoAction,
-        &higherPriorityTaskWoken
-      );
+    // If a command has been detected, notify COMmandHandlerTask
+    for (auto cmd : cmdlist) {
+      if (!memcmp(com_buf, cmd.second.keyword.data(), CMD_SIZE)) {
+        xTaskNotifyFromISR(
+          taskHandle1,
+          cmd.first,
+          eSetValueWithOverwrite,
+          &higherPriorityTaskWoken
+        );
+      }
     }
     
     /* Listen for the next message */

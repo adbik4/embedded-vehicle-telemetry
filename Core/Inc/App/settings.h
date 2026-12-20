@@ -32,6 +32,3 @@
 
 #define SCREEN_WIDTH    (296)
 #define SCREEN_HEIGHT   (152)
-
-static const char MAGIC_WORD[] = "CSV_DUMP\r\n";
-#define MAGIC_WORD_SIZE strlen(MAGIC_WORD)
