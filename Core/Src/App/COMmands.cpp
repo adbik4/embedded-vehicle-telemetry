@@ -43,5 +43,5 @@ void Dump_CSV_Handler() {
 }
 
 void Clear_DB_Handler() {
-    // TODO: Implement
+    fdb_tsl_clean(&tsdb);
 }

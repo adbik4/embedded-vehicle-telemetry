@@ -58,6 +58,10 @@ bool storage_init(fdb_tsdb_t tsdb) {
 bool parser_callback(fdb_tsl_t tsl, void* arg) {
   // TODO: add user ids
 
+  if (tsl->status == FDB_TSL_DELETED) {
+    return false;
+  }
+
   auto ctx = reinterpret_cast<IterationContext*>(arg);
 
   struct fdb_blob blob{};

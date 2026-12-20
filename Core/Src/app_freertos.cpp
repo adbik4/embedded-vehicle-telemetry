@@ -90,7 +90,7 @@ const osThreadAttr_t StorageTask_attributes = {
 };
 
 osThreadId_t COMmandHandlerTaskHandle;
-uint32_t COMmandHandlerTaskBuffer[ COM_EXPORT_TASK_STACK_SIZE ];
+uint32_t COMmandHandlerTaskBuffer[ COMMAND_HANDLER_TASK_STACK_SIZE ];
 osStaticThreadDef_t COMmandHandlerTaskControlBloc;
 const osThreadAttr_t COMmandHandlerTask_attributes = {
   .name = "COMmandHandlerTask",
@@ -98,7 +98,7 @@ const osThreadAttr_t COMmandHandlerTask_attributes = {
   .cb_size = sizeof(COMmandHandlerTaskControlBloc),
   .stack_mem = &COMmandHandlerTaskBuffer[0],
   .stack_size = sizeof(COMmandHandlerTaskBuffer),
-  .priority = COM_EXPORT_TASK_PRIO
+  .priority = COMMAND_HANDLER_TASK_PRIO
 };
 
 osThreadId_t ComDebugTaskHandle;

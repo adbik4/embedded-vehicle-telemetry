@@ -15,14 +15,22 @@ extern osMessageQueueId_t ComDebugQueueHandle;
 
 /* MACROS */
 #if !defined(NDEBUG) && !defined(UNIT_TEST)
-#define PRINT_DEBUG(...) do { \
-  char debug_msg_tx_buf[DEBUG_MSG_SIZE + 1]; \
-  snprintf(debug_msg_tx_buf, DEBUG_MSG_SIZE, __VA_ARGS__); \
-  osMessageQueuePut(ComDebugQueueHandle, debug_msg_tx_buf, 0, 1000); \
-} while (0)
+    #define PRINT_DEBUG(...) do {                                         \
+    char debug_msg_tx_buf[DEBUG_MSG_SIZE + 1];                            \
+    snprintf(debug_msg_tx_buf, DEBUG_MSG_SIZE, __VA_ARGS__);              \
+    osMessageQueuePut(ComDebugQueueHandle, debug_msg_tx_buf, 0, 1000);    \
+    } while (0)
 #else
-#define PRINT_DEBUG(...)
+    #define PRINT_DEBUG(...)
 #endif
+
+#define MAKE_CMD(keyword) []() constexpr {                                                          \
+    static_assert(sizeof(keyword) - 1 == CMD_SIZE, "Command keyword length must equal CMD_SIZE");   \
+    std::array<char, CMD_SIZE> result{};                                                            \
+    for (std::size_t i = 0; i < CMD_SIZE; ++i) {                                                    \
+        result[i] = (keyword)[i];                                                                   \
+    }                                                                                               \
+    return result; }()
 
 /* CLASSES */
 template <class T>
