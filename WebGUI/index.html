@@ -6,54 +6,73 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Drive Log</title>
+<title>MotionTrace</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
-:root{--fg:#4f4;--bg:#000}
+:root{--fg:#4f4;--bg:#030803;--dim:color-mix(in srgb,var(--fg) 35%,transparent);--tint:color-mix(in srgb,var(--fg) 9%,transparent);color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;padding:12px;background:var(--bg);color:var(--fg);font:14px/1.4 "Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;color-scheme:dark}
+html{background:var(--bg)}
+body{margin:0 auto;max-width:1280px;padding:20px 16px;color:var(--fg);font:14px/1.5 "IBM Plex Mono",Consolas,monospace;text-shadow:0 0 5px var(--dim)}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:2000;background:repeating-linear-gradient(transparent 0 2px,#0003 2px 3px)}
 pre{margin:0;font-family:inherit}
-#banner{line-height:1.15;overflow:hidden}
-button,select,input,.file{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--fg);padding:3px 9px;cursor:pointer}
-button:hover:enabled,.file:hover,button.on{background:var(--fg);color:var(--bg)}
+#banner{width:fit-content;margin:0 auto 18px;font-weight:600;font-size:clamp(7px,2vw,16px);line-height:1.15}
+button,select,input,.file{font:inherit;color:var(--fg);background:var(--tint);border:1px solid var(--fg);padding:5px 12px;cursor:pointer}
+button,.file{box-shadow:3px 3px 0 var(--dim)}
+button:hover:enabled,.file:hover,button.on{background:var(--fg);color:var(--bg);text-shadow:none}
+button:active:enabled,.file:active{transform:translate(3px,3px);box-shadow:none}
 button:disabled{opacity:.35;cursor:default}
-:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+.danger{--fg:#f66}
+option{background:var(--bg)}
+:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px}
+fieldset{display:flex;flex-wrap:wrap;gap:14px;border:1px solid var(--dim);padding:8px 14px 14px;margin:0;min-width:0}
+legend{padding:0 6px}legend::before{content:"+-- "}legend::after{content:" --+"}
+#status{margin:14px 0;padding:6px 12px;background:var(--tint);border-left:4px solid var(--fg)}
+.bar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 12px}
+#tabs{margin:0;gap:6px}
+#tabs button{box-shadow:none;border-bottom:0}
 #tabs button::before{content:"[ "}#tabs button::after{content:" ]"}
-#tabs{border-bottom:1px dashed;padding-bottom:10px}
-#map{height:68vh;border:1px dashed var(--fg);background:#000}
-.leaflet-tile-pane{filter:grayscale(1) invert(1) brightness(.85)}
-.leaflet-container{font-family:inherit}
+section{border:1px solid var(--fg);padding:16px;box-shadow:6px 6px 0 var(--tint)}
+#map{position:relative;z-index:2001;height:68vh;border:1px solid var(--dim);background:var(--bg)}
+#map.bw .leaflet-tile-pane{filter:grayscale(1) invert(1) brightness(.85)}
+.leaflet-container{font-family:inherit;text-shadow:none}
 .leaflet-tooltip,.leaflet-bar a,.leaflet-control-attribution{background:#000!important;color:var(--fg)!important;border-radius:0!important}
 .leaflet-control-attribution a{color:var(--fg)}
-canvas{display:block;width:100%;height:150px;border:1px dashed var(--fg);cursor:crosshair;margin-bottom:14px}
+canvas{display:block;width:100%;height:190px;margin:4px 0 22px;cursor:crosshair;border:1px solid var(--dim)}
 .scroll{overflow-x:auto}
-table{border-collapse:collapse;white-space:nowrap}
-td,th{border:1px dashed var(--fg);padding:4px 10px;text-align:right;font-weight:400}
-th{background:var(--fg);color:var(--bg)}
-td input{width:12ch}
-#log{height:65vh;overflow:auto;border:1px dashed;padding:8px;white-space:pre-wrap}
-#settings label{display:flex;justify-content:space-between;max-width:52ch;margin:8px 0;gap:12px}
-#settings input,#settings select{width:14ch}
-dialog{background:var(--bg);color:var(--fg);border:3px double var(--fg);max-width:46ch}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+td,th{border:1px dashed var(--dim);padding:6px 10px;text-align:right;font-weight:400}
+th{background:var(--fg);color:var(--bg);text-shadow:none}
+tr:nth-child(odd) td{background:var(--tint)}
+td:first-child{text-align:left}
+#log{height:65vh;overflow:auto;border:1px dashed var(--dim);padding:8px;white-space:pre-wrap}
+#settings{display:grid;gap:16px;margin-bottom:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+#settings fieldset{display:block}
+#settings label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:10px 0}
+#settings input,#settings select{width:15ch;flex:none}
+dialog{color:var(--fg);background:var(--bg);border:3px double var(--fg);width:min(52ch,92vw)}
 dialog::backdrop{background:#000c}
+#fname{width:100%}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
-<pre id="banner" aria-label="Drive Log">
- ___  ___ ___ __   __ ___   _     ___   ___
-|   \| _ \_ _|\ \ / /| __| | |   / _ \ / __|
-| |) |   /| |  \ V / | _|  | |__| (_) | (_ |
-|___/|_|_\___|  \_/  |___| |____|\___/ \___|</pre>
+<pre id="banner" aria-label="MotionTrace">
+  __  __       _   _           _____
+ |  \/  | ___ | |_(_) ___  _ _|_   _| __ __ _  ___ ___ 
+ | |\/| |/ _ \| __| |/ _ \| '_ \| || '__/ _` |/ __/ _ \
+ | |  | | (_) | |_| | (_) | | | | || | | (_| | (_|  __/
+ |_|  |_|\___/ \__|_|\___/|_| |_|_||_|  \__,_|\___\___|</pre>
 
-<div class="bar">
-  <button id="bConn">Connect</button>
-  <button id="bDump">Download from device</button>
-  <button id="bCsv">Export CSV</button>
-  <label class="file">Open CSV<input id="file" type="file" accept=".csv,.txt" hidden></label>
-  <button id="bErase">Erase device</button>
+<div class="toolbar">
+  <fieldset><legend>Import</legend>
+    <button id="bDump">Import from device</button>
+    <label class="file">Import from CSV<input id="file" type="file" accept=".csv,.txt" hidden></label>
+  </fieldset>
+  <fieldset><legend>Export</legend><button id="bCsv">Export CSV</button></fieldset>
+  <fieldset><legend>Device</legend><button id="bConn">Connect</button><button id="bErase" class="danger">Erase device</button></fieldset>
 </div>
 <div id="status" role="status">&gt; disconnected</div>
 
@@ -64,7 +83,7 @@ dialog::backdrop{background:#000c}
 <section id="t-map">
   <div class="bar">
     <label>Driver <select id="muid"></select></label>
-    <label>Line colour <select id="color"><option value="speed">speed</option><option value="accel">acceleration</option><option value="score">driver score</option><option value="g">G-force</option><option value="none">none</option></select></label>
+    <label>Line colour <select id="color"><option value="speed">speed</option><option value="score">driver score</option><option value="g">G-force</option><option value="none">none</option></select></label>
     <span id="legend"></span>
   </div>
   <div id="map"></div>
@@ -74,7 +93,7 @@ dialog::backdrop{background:#000c}
   <div id="plots"></div>
 </section>
 <section id="t-stats" hidden><div class="scroll" id="stats"></div></section>
-<section id="t-settings" hidden><div id="settings"></div><button id="bReset">Reset to defaults</button></section>
+<section id="t-settings" hidden><div id="settings"></div><button id="bReset">Reset options to defaults</button></section>
 <section id="t-debug" hidden>
   <div class="bar"><label><input type="checkbox" id="pause"> Pause</label><button id="bClear">Clear view</button></div>
   <pre id="log"></pre>
@@ -82,17 +101,28 @@ dialog::backdrop{background:#000c}
 
 <dialog id="dlg">
   <p>!! WARNING !!</p>
-  <p>This permanently erases all data on the device. It cannot be undone. Download and export anything you want to keep first.</p>
-  <form method="dialog" class="bar"><button value="no" autofocus>Cancel</button><button value="yes">Erase device</button></form>
+  <p>This permanently erases all data on the device. It cannot be undone. Import and export anything you want to keep first.</p>
+  <form method="dialog" class="bar"><button value="no" autofocus>Cancel</button><button value="yes" class="danger">Erase device</button></form>
+</dialog>
+<dialog id="save">
+  <form method="dialog">
+    <p><label for="fname">File name</label></p>
+    <p><input id="fname" type="text" autocomplete="off"></p>
+    <div class="bar"><button value="yes">Export CSV</button><button value="no">Cancel</button></div>
+  </form>
 </dialog>
 
 <script>
 'use strict';
 const $=s=>document.querySelector(s);
-const DEF={units:'kmh',theme:'#4f4',baud:115200,gap:30,minV:3,gLim:0.4,aLim:2.5,eco:90,harsh:2.5,width:5,color:'speed',names:{}};
+const DEF={units:'kmh',theme:'#4f4',baud:115200,gap:30,minV:3,gLim:0.4,aLim:2.5,eco:90,harsh:2.5,width:5,color:'speed',mapStyle:'bw',fwd:'-z',up:'+y',level:'on',names:{}};
 let S={...DEF,names:{}};
-try{Object.assign(S,JSON.parse(localStorage.getItem('drivelog')||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem('drivelog',JSON.stringify(S))}catch(e){}};
+try{
+  const o=JSON.parse(localStorage.getItem('motiontrace')||localStorage.getItem('drivelog')||'{}');
+  if(o.fwd&&!o.up){if(o.fwd==='+x')delete o.fwd;else o.up='+z'}
+  Object.assign(S,o);
+}catch(e){}
+const save=()=>{try{localStorage.setItem('motiontrace',JSON.stringify(S))}catch(e){}};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const name=u=>S.names[u]||'User'+(Number(u)+1);
 const status=m=>$('#status').textContent='> '+m;
@@ -139,36 +169,48 @@ function metres(a,b){
   const r=Math.PI/180,x=Math.sin((b.la-a.la)*r/2),y=Math.sin((b.lo-a.lo)*r/2);
   return 12742e3*Math.asin(Math.sqrt(x*x+Math.cos(a.la*r)*Math.cos(b.la*r)*y*y));
 }
+const AXIS={'+x':[1,0,0],'-x':[-1,0,0],'+y':[0,1,0],'-y':[0,-1,0],'+z':[0,0,1],'-z':[0,0,-1]};
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+/* sensor frame to vehicle frame. Up is the configured axis, refined by pitch and roll when they agree within 45 deg */
+function vehicle(p){
+  let up=AXIS[S.up];
+  if(S.level==='on'){
+    const r=p.roll*Math.PI/180,t=p.pitch*Math.PI/180;
+    const g=[-Math.sin(t),Math.sin(r)*Math.cos(t),Math.cos(r)*Math.cos(t)];
+    if(dot(g,up)>0.7)up=g;
+  }
+  const a=[p.accel_x,p.accel_y,p.accel_z],n=AXIS[S.fwd],k=dot(n,up);
+  let f=n.map((v,i)=>v-k*up[i]);
+  const m=Math.hypot(...f);f=f.map(v=>v/m);
+  const left=[up[1]*f[2]-up[2]*f[1],up[2]*f[0]-up[0]*f[2],up[0]*f[1]-up[1]*f[0]];
+  p.fwd=dot(a,f);p.side=dot(a,left);
+}
 function analyse(){
   users={};
   for(const r of rows)(users[r.uid]??={pts:[]}).pts.push(r);
   for(const u of Object.values(users)){
-    Object.assign(u,{trips:0,dist:0,time:0,sum:0,vmax:0,gmax:0,ha:0,hb:0});
+    Object.assign(u,{trips:0,dist:0,time:0,sum:0,vmax:0,gmax:0,ev:[0,0,0]});
     let q=null;
     for(const p of u.pts){
-      const dU=q?p.unix_time-q.unix_time:0;
-      const fresh=!q||dU<0||dU>S.gap;
+      const dU=q?p.unix_time-q.unix_time:0,fresh=!q||dU<0||dU>S.gap;
       if(fresh)u.trips++;
       p.trip=u.trips;
-      const ds=q?(p.sys_time-q.sys_time)/1000:0;
-      const dt=fresh?0:(ds>0&&ds<=S.gap?ds:dU);
-      p.g=Math.hypot(p.accel_x,p.accel_y,p.accel_z);
-      p.a=dt>0&&q.fix&&p.fix?(p.speed-q.speed)/3.6/dt:0;
-      const smooth=Math.max(0,1-p.g/S.gLim);
-      let eco=Math.max(0,1-Math.max(0,p.a)/S.aLim);
+      const ds=q?(p.sys_time-q.sys_time)/1000:0,dt=fresh?0:(ds>0&&ds<=S.gap?ds:dU);
+      vehicle(p);
+      p.g=Math.hypot(p.fwd,p.side);
+      const a=p.fwd*9.81,moving=p.fix&&p.speed>=S.minV;
+      let eco=Math.max(0,1-Math.max(0,a)/S.aLim);
       if(p.speed>S.eco)eco*=Math.max(0,1-(p.speed-S.eco)/S.eco);
-      p.score=100*smooth*eco;
-      u.gmax=Math.max(u.gmax,p.g);
-      if(p.fix&&p.speed>=S.minV){
+      p.score=100*Math.max(0,1-p.g/S.gLim)*eco;
+      p.ev=[moving&&a>S.harsh,moving&&a<-S.harsh,moving&&Math.abs(p.side*9.81)>S.harsh];
+      p.ev.forEach((on,i)=>{if(on&&!(!fresh&&q.ev[i]))u.ev[i]++});
+      if(moving){
         u.vmax=Math.max(u.vmax,p.speed);
+        u.gmax=Math.max(u.gmax,p.g);
         if(dt>0&&q.fix){
           const d=metres(q,p);
           if(d/dt<100){u.dist+=d;u.time+=dt;u.sum+=p.score*dt}
         }
-      }
-      if(q&&!fresh){
-        if(p.a>S.harsh&&q.a<=S.harsh)u.ha++;
-        if(p.a<-S.harsh&&q.a>=-S.harsh)u.hb++;
       }
       q=p;
     }
@@ -188,7 +230,6 @@ function fillSelects(){
 let map,layer;
 const MODES={
   speed:{get:p=>p.speed,range:m=>[0,m||1],hue:t=>240-240*t,show:v=>(v*K()).toFixed(0)+' '+VU()},
-  accel:{get:p=>p.a,range:()=>[-S.harsh,+S.harsh],hue:t=>240-240*t,show:v=>v.toFixed(1)+' m/s2'},
   score:{get:p=>p.score,range:()=>[0,100],hue:t=>120*t,show:v=>v.toFixed(0)},
   g:{get:p=>p.g,range:()=>[0,+S.gLim],hue:t=>120-120*t,show:v=>v.toFixed(2)+' g'}
 };
@@ -210,13 +251,17 @@ function drawMap(fit){
   const [lo,hi]=m?m.range(top):[0,1];
   ids.forEach(u=>{
     const own=USERCOL[u%USERCOL.length];
+    const path=users[u].pts.filter(p=>p.fix);
+    for(let t=1;t<=users[u].trips;t++){
+      const ll=path.filter(p=>p.trip===t).map(p=>[p.la,p.lo]);
+      if(ll.length>1)L.polyline(ll,{color:'#000',weight:+S.width+3,interactive:false}).addTo(layer);
+    }
     let q=null;
-    for(const p of users[u].pts){
-      if(!p.fix)continue;
+    for(const p of path){
       if(q&&q.trip===p.trip){
         const t=m?Math.min(1,Math.max(0,(m.get(p)-lo)/(hi-lo))):0;
         L.polyline([[q.la,q.lo],[p.la,p.lo]],{color:m?`hsl(${m.hue(t)},100%,50%)`:own,weight:+S.width})
-          .bindTooltip(()=>`${esc(name(u))}<br>${when(p.unix_time)}<br>speed ${MODES.speed.show(p.speed)}<br>accel ${MODES.accel.show(p.a)}<br>score ${p.score.toFixed(0)}<br>${p.g.toFixed(2)} g`,{sticky:true})
+          .bindTooltip(()=>`${esc(name(u))}<br>${when(p.unix_time)}<br>speed ${MODES.speed.show(p.speed)}<br>score ${p.score.toFixed(0)}<br>${p.g.toFixed(2)} g`,{sticky:true})
           .addTo(layer);
       }else L.circleMarker([p.la,p.lo],{radius:5,color:own}).bindTooltip(esc(name(u))+' trip start<br>'+when(p.unix_time)).addTo(layer);
       q=p;
@@ -228,54 +273,69 @@ function drawMap(fit){
     :ids.map(u=>`<span style="color:${USERCOL[u%USERCOL.length]}">## ${esc(name(u))}</span>`).join(' ');
 }
 
-const SERIES=['#4f4','#0ff','#f80'];
-const xyz=k=>['x','y','z'].map(a=>[a,p=>p[k+'_'+a]]);
+const SERIES=['#38bdf8','#ff5ca8','#b18cff'];
 function drawPlots(){
   const box=$('#plots'),u=users[$('#puid').value];
   box.textContent='';charts=[];
-  if(!u){box.textContent='No data. Download from the device or open a CSV.';return}
+  if(!u){box.textContent='No data. Import from the device or from a CSV.';return}
   const pts=u.pts;
   view??=[0,pts.length-1];
+  const col=k=>[k,p=>p[k]];
   const defs=[
-    ['Speed '+VU(),[['speed',p=>p.speed*K()]]],
-    ['Driver score',[['score',p=>p.score]]],
-    ['G-force g',[['g',p=>p.g]]],
-    ['Acceleration from GNSS m/s2',[['a',p=>p.a]]],
-    ['Accelerometer g',xyz('accel')],
-    ['Gyroscope deg/s',xyz('gyro')],
-    ['Magnetometer uT',xyz('mag')],
-    ['Orientation deg',['yaw','pitch','roll'].map(k=>[k,p=>p[k]])]
+    ['Speed',VU(),[['speed',p=>p.speed*K()]]],
+    ['Acceleration XYZ','g',['accel_x','accel_y','accel_z'].map(col)],
+    ['Forward and sideways acceleration (vehicle)','g',[['forward',p=>p.fwd],['left',p=>p.side]]],
+    ['Yaw','deg',[col('yaw')]],
+    ['Pitch','deg',[col('pitch')]],
+    ['Roll','deg',[col('roll')]],
+    ['Heading','deg',[col('heading')]],
+    ['Driver score','score',[['score',p=>p.score]]],
+    ['G-force','g',[['g',p=>p.g]]]
   ];
-  for(const [title,series] of defs){
-    const h=document.createElement('div'),c=document.createElement('canvas');
-    h.innerHTML=title+' '+series.map((s,i)=>`<span style="color:${SERIES[i]}">-- ${s[0]}</span>`).join(' ');
-    box.append(h,c);
-    c.width=c.clientWidth;c.height=150;
+  for(const [title,unit,series] of defs){
+    const h=document.createElement('div'),info=document.createElement('span'),c=document.createElement('canvas');
+    h.innerHTML=`${title} [${unit}] `+series.map((s,i)=>`<span style="color:${SERIES[i]}">-- ${s[0]}</span> `).join('');
+    h.append(info);box.append(h,c);
+    const W=c.clientWidth,H=190,L0=72,R=10,T=10,B=40,pw=W-L0-R,ph=H-T-B,dpr=devicePixelRatio||1;
+    c.width=W*dpr;c.height=H*dpr;
     const draw=cur=>{
-      const x=c.getContext('2d'),W=c.width,H=c.height,[a,b]=view,n=Math.max(1,b-a);
-      let lo=Infinity,hi=-Infinity;
-      for(let i=a;i<=b;i++)for(const s of series){const v=s[1](pts[i]);if(v<lo)lo=v;if(v>hi)hi=v}
-      if(lo===hi){lo--;hi++}
-      x.clearRect(0,0,W,H);
+      const x=c.getContext('2d'),[a,b]=view,n=Math.max(1,b-a);
+      let M=0;
+      for(let i=a;i<=b;i++)for(const s of series)M=Math.max(M,Math.abs(s[1](pts[i])));
+      M=M||1;
+      const X=i=>L0+(i-a)/n*pw,Y=v=>T+(M-v)/(2*M)*ph;
+      x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);
+      x.font='11px "IBM Plex Mono",monospace';x.fillStyle=x.strokeStyle=S.theme;
+      x.textAlign='right';
+      for(const v of [M,M/2,0,-M/2,-M]){
+        x.globalAlpha=v?0.2:0.8;x.fillRect(L0,Y(v),pw,1);
+        x.globalAlpha=1;x.fillText(v.toFixed(M<10?2:0),L0-6,Y(v)+4);
+      }
+      x.save();x.translate(12,T+ph/2);x.rotate(-Math.PI/2);x.textAlign='center';x.fillText(unit,0,0);x.restore();
+      const ticks=Math.max(1,Math.floor(pw/120));
+      for(let k=0;k<=ticks;k++){
+        const i=Math.round(a+(b-a)*k/ticks),px=L0+pw*k/ticks;
+        x.fillRect(px,T+ph,1,4);
+        x.textAlign=k===0?'left':k===ticks?'right':'center';
+        x.fillText(new Date(pts[i].unix_time*1000).toLocaleTimeString(),px,H-22);
+      }
+      x.textAlign='center';
+      x.fillText('time of day, from '+new Date(pts[a].unix_time*1000).toLocaleDateString(),L0+pw/2,H-6);
       series.forEach((s,k)=>{
         x.strokeStyle=SERIES[k];x.beginPath();
         for(let i=a;i<=b;i++){
-          const px=(i-a)/n*W,py=H-18-(s[1](pts[i])-lo)/(hi-lo)*(H-36);
-          if(i===a||pts[i].trip!==pts[i-1].trip)x.moveTo(px,py);else x.lineTo(px,py);
+          if(i===a||pts[i].trip!==pts[i-1].trip)x.moveTo(X(i),Y(s[1](pts[i])));
+          else x.lineTo(X(i),Y(s[1](pts[i])));
         }
         x.stroke();
       });
-      x.fillStyle=S.theme;x.font='12px monospace';
-      x.fillText(hi.toFixed(2),4,12);x.fillText(lo.toFixed(2),4,H-5);
+      info.textContent='';
       if(cur!=null){
-        x.fillRect((cur-a)/n*W,0,1,H);
-        x.textAlign='right';
-        x.fillText(series.map(s=>s[0]+' '+s[1](pts[cur]).toFixed(2)).join('  '),W-4,12);
-        x.fillText(when(pts[cur].unix_time),W-4,H-5);
-        x.textAlign='left';
+        x.fillRect(X(cur),T,1,ph);
+        info.textContent=when(pts[cur].unix_time)+'  '+series.map(s=>s[0]+' '+s[1](pts[cur]).toFixed(2)).join('  ');
       }
     };
-    const index=e=>{const [a,b]=view;return Math.min(b,Math.max(a,Math.round(a+e.offsetX/c.clientWidth*(b-a))))};
+    const index=e=>{const [a,b]=view;return Math.round(a+Math.min(1,Math.max(0,(e.offsetX-L0)/pw))*(b-a))};
     let from=null;
     c.onmousedown=e=>from=index(e);
     c.onmousemove=e=>draw(index(e));
@@ -285,55 +345,69 @@ function drawPlots(){
       if(from!=null&&Math.abs(to-from)>2){view=[Math.min(from,to),Math.max(from,to)];charts.forEach(d=>d())}
       from=null;
     };
-    c.ondblclick=()=>{view=null;view=[0,pts.length-1];charts.forEach(d=>d())};
+    c.ondblclick=()=>{view=[0,pts.length-1];charts.forEach(d=>d())};
     charts.push(draw);draw();
   }
 }
 
 function drawStats(){
   const ids=Object.keys(users);
-  if(!ids.length){$('#stats').textContent='No data. Download from the device or open a CSV.';return}
+  if(!ids.length){$('#stats').textContent='No data. Import from the device or from a CSV.';return}
   const total=ids.reduce((s,u)=>s+users[u].dist,0);
-  const head=['Driver','uid','Trips','Samples',`Distance ${DU()}`,'Share %','Moving min',`Avg ${VU()}`,`Max ${VU()}`,'Avg score','Max G','Harsh accel','Harsh brake'];
+  const head=['Driver','Trips','Samples',`Distance ${DU()}`,'Share %','Moving min',`Avg ${VU()}`,`Max ${VU()}`,'Avg score','Max G','Harsh accel','Harsh brake','Harsh corner'];
   $('#stats').innerHTML='<table><tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>'+ids.map(id=>{
     const u=users[id];
-    const cells=[id,u.trips,u.pts.length,(u.dist/1000*K()).toFixed(2),total?(100*u.dist/total).toFixed(1):'-',(u.time/60).toFixed(1),
-      u.time?(u.dist/u.time*3.6*K()).toFixed(1):'-',(u.vmax*K()).toFixed(1),u.time?(u.sum/u.time).toFixed(0):'-',u.gmax.toFixed(2),u.ha,u.hb];
-    return `<tr><td><input data-u="${id}" value="${esc(name(id))}" maxlength="24" aria-label="Name for uid ${id}"></td>`+cells.map(v=>`<td>${v}</td>`).join('')+'</tr>';
-  }).join('')+'</table><p>Click a name to change it.</p>';
+    const cells=[esc(name(id)),u.trips,u.pts.length,(u.dist/1000*K()).toFixed(2),total?(100*u.dist/total).toFixed(1):'-',(u.time/60).toFixed(1),
+      u.time?(u.dist/u.time*3.6*K()).toFixed(1):'-',(u.vmax*K()).toFixed(1),u.time?(u.sum/u.time).toFixed(0):'-',u.gmax.toFixed(2),...u.ev];
+    return '<tr>'+cells.map(v=>`<td>${v}</td>`).join('')+'</tr>';
+  }).join('')+'</table>';
 }
-$('#stats').onchange=e=>{
-  const u=e.target.dataset.u;
-  if(u===undefined)return;
-  S.names[u]=e.target.value.trim();save();fillSelects();drawStats();
-};
 
 const FIELDS=[
   ['units','Units',{kmh:'km/h, km',mph:'mph, mi'}],
   ['theme','Screen colour',{'#4f4':'green','#fb0':'amber','#ddd':'white'}],
+  ['fwd','Forward axis',{'-z':'-Z','+z':'+Z','+x':'+X','-x':'-X','+y':'+Y','-y':'-Y'}],
+  ['up','Up axis',{'+y':'+Y','-y':'-Y','+x':'+X','-x':'-X','+z':'+Z','-z':'-Z'}],
+  ['level','Tilt correction',{on:'on',off:'off'}],
   ['baud','Baud rate (reconnect)'],
   ['gap','New trip after a gap of, s'],
-  ['minV','Counts as moving above, km/h'],
+  ['minV','Moving above, km/h'],
   ['gLim','Score reaches zero at, g'],
-  ['aLim','Score reaches zero at speed-up, m/s2'],
+  ['aLim','Score zero at speed-up, m/s2'],
   ['eco','Economic speed limit, km/h'],
-  ['harsh','Harsh accel or brake above, m/s2'],
-  ['width','Map line width, px']
+  ['harsh','Harsh event above, m/s2'],
+  ['width','Map line width, px'],
+  ['mapStyle','Map colours',{bw:'black and white',colour:'colour'}]
 ];
+const TEXT=['units','theme','fwd','up','level','mapStyle'];
 function drawSettings(){
-  $('#settings').innerHTML=FIELDS.map(([k,label,o])=>`<label>${label}`+(o
+  const ids=[...new Set([...Object.keys(users),...Object.keys(S.names)])].sort((a,b)=>a-b);
+  const names=ids.map(u=>`<label>uid ${u}<input type="text" data-u="${u}" value="${esc(S.names[u]||'')}" placeholder="User${Number(u)+1}" maxlength="24"></label>`).join('')
+    ||'<p>Import data to name its drivers.</p>';
+  const opts=FIELDS.map(([k,label,o])=>`<label>${label}`+(o
     ?`<select data-k="${k}">${Object.entries(o).map(([v,t])=>`<option value="${v}"${S[k]===v?' selected':''}>${t}</option>`).join('')}</select>`
     :`<input type="number" data-k="${k}" value="${S[k]}" min="0" step="any">`)+'</label>').join('');
+  $('#settings').innerHTML=`<fieldset><legend>Driver names</legend>${names}</fieldset><fieldset><legend>Options</legend>${opts}</fieldset>`;
 }
 function apply(){
+  if(!['speed','score','g','none'].includes(S.color))S.color='speed';
   document.documentElement.style.setProperty('--fg',S.theme);
   $('#color').value=S.color;
+  $('#map').classList.toggle('bw',S.mapStyle==='bw');
   save();analyse();
 }
 $('#settings').onchange=e=>{
-  const k=e.target.dataset.k,text=k==='units'||k==='theme';
-  const v=text?e.target.value:Number(e.target.value);
+  const {k,u}=e.target.dataset;
+  if(u!==undefined){
+    const v=e.target.value.trim();
+    if(v)S.names[u]=v;else delete S.names[u];
+    save();return fillSelects();
+  }
+  const text=TEXT.includes(k),v=text?e.target.value:Number(e.target.value);
   if(!text&&!(v>0||(v===0&&k==='minV')))return drawSettings();
+  if((k==='fwd'&&v[1]===S.up[1])||(k==='up'&&v[1]===S.fwd[1])){
+    status('forward and up must be different axes');return drawSettings();
+  }
   S[k]=v;apply();
 };
 $('#bReset').onclick=()=>{S={...DEF,names:S.names};apply();drawSettings()};
@@ -408,7 +482,7 @@ function onLine(raw){
       const P=PARSERS[job.ver];
       if(!P||P.row.test(l)){
         job.lines.push(l);arm();
-        if(job.lines.length%200===0)status('downloading, '+job.lines.length+' lines');
+        if(job.lines.length%200===0)status('importing, '+job.lines.length+' lines');
         return;
       }
     }
@@ -427,7 +501,7 @@ function end(){clearTimeout(job.timer);job=null;ui()}
 async function command(type,cmd,wait){
   if(!port||job)return;
   job={type,wait,lines:[],seen:new Set()};arm();ui();
-  status(type==='dump'?'downloading...':'erasing...');
+  status(type==='dump'?'importing...':'erasing...');
   try{
     const w=port.writable.getWriter();
     try{await w.write(new TextEncoder().encode(cmd))}finally{w.releaseLock()}
@@ -443,10 +517,17 @@ $('#bDump').onclick=()=>command('dump','DUMP_CSV\r\n',10000);
 $('#bErase').onclick=()=>{$('#dlg').returnValue='';$('#dlg').showModal()};
 $('#dlg').onclose=()=>{if($('#dlg').returnValue==='yes')command('erase','CLEAR_DB\r\n',60000)};
 $('#bCsv').onclick=()=>{
+  $('#fname').value='MotionTrace_'+new Date().toISOString().slice(0,19).replace(/:/g,'-')+'.csv';
+  $('#save').returnValue='';$('#save').showModal();$('#fname').select();
+};
+$('#save').onclose=()=>{
+  if($('#save').returnValue!=='yes')return;
+  let n=$('#fname').value.trim().replace(/[\\/:*?"<>|]/g,'_')||'MotionTrace';
+  if(!/\.csv$/i.test(n))n+='.csv';
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
-  a.download='drive_log_'+new Date().toISOString().slice(0,19).replace(/:/g,'-')+'.csv';
-  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  status('exported '+n);
 };
 $('#file').onchange=async e=>{
   const f=e.target.files[0];if(!f)return;
