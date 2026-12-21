@@ -72,12 +72,14 @@ extern RTC_HandleTypeDef hrtc;
 
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN Variables */
+#define TASK_STACK_ATTRIBUTE __attribute__((aligned(8), section(".task_stacks")))
+
 Button button1(ButtonId::B1);
 Button button2(ButtonId::B2);
 Button button3(ButtonId::B3);
 
 osThreadId_t StorageTaskHandle;
-uint32_t StorageTaskBuffer[ STORAGE_TASK_STACK_SIZE ];
+uint32_t TASK_STACK_ATTRIBUTE StorageTaskBuffer[ STORAGE_TASK_STACK_SIZE ];
 osStaticThreadDef_t StorageTaskControlBloc;
 const osThreadAttr_t StorageTask_attributes = {
   .name = "StorageTask",
@@ -89,7 +91,7 @@ const osThreadAttr_t StorageTask_attributes = {
 };
 
 osThreadId_t COMmandHandlerTaskHandle;
-uint32_t COMmandHandlerTaskBuffer[ COMMAND_HANDLER_TASK_STACK_SIZE ];
+uint32_t TASK_STACK_ATTRIBUTE COMmandHandlerTaskBuffer[ COMMAND_HANDLER_TASK_STACK_SIZE ];
 osStaticThreadDef_t COMmandHandlerTaskControlBloc;
 const osThreadAttr_t COMmandHandlerTask_attributes = {
   .name = "COMmandHandlerTask",
@@ -101,7 +103,7 @@ const osThreadAttr_t COMmandHandlerTask_attributes = {
 };
 
 osThreadId_t ComDebugTaskHandle;
-uint32_t ComDebugTaskBuffer[ COM_DEBUG_TASK_STACK_SIZE ];
+uint32_t TASK_STACK_ATTRIBUTE ComDebugTaskBuffer[ COM_DEBUG_TASK_STACK_SIZE ];
 osStaticThreadDef_t ComDebugTaskControlBloc;
 const osThreadAttr_t ComDebugTask_attributes = {
   .name = "ComDebugTask",
@@ -113,7 +115,7 @@ const osThreadAttr_t ComDebugTask_attributes = {
 };
 
 osThreadId_t SensorHubTaskHandle;
-uint32_t SensorHubTaskBuffer[ SENSOR_HUB_TASK_STACK_SIZE ];
+uint32_t TASK_STACK_ATTRIBUTE SensorHubTaskBuffer[ SENSOR_HUB_TASK_STACK_SIZE ];
 osStaticThreadDef_t SensorHubTaskControlBloc;
 const osThreadAttr_t SensorHubTask_attributes = {
   .name = "SensorHubTask",
@@ -125,7 +127,7 @@ const osThreadAttr_t SensorHubTask_attributes = {
 };
 
 osThreadId_t GNSSTaskHandle;
-uint32_t GNSSTaskBuffer[ GNSS_TASK_STACK_SIZE ];
+uint32_t TASK_STACK_ATTRIBUTE GNSSTaskBuffer[ GNSS_TASK_STACK_SIZE ];
 osStaticThreadDef_t GNSSTaskControlBloc;
 const osThreadAttr_t GNSSTask_attributes = {
   .name = "GNSSTask",
@@ -137,7 +139,7 @@ const osThreadAttr_t GNSSTask_attributes = {
 };
 
 osThreadId_t DisplayTaskHandle;
-uint32_t DisplayTaskBuffer[ DISPLAY_TASK_STACK_SIZE ];
+uint32_t TASK_STACK_ATTRIBUTE DisplayTaskBuffer[ DISPLAY_TASK_STACK_SIZE ];
 osStaticThreadDef_t DisplayTaskControlBloc;
 const osThreadAttr_t DisplayTask_attributes = {
   .name = "DisplayTask",
@@ -149,7 +151,7 @@ const osThreadAttr_t DisplayTask_attributes = {
 };
 
 osThreadId_t InputManagerTaskHandle;
-uint32_t InputManagerTaskBuffer[ INPUT_MANAGER_TASK_STACK_SIZE ];
+uint32_t TASK_STACK_ATTRIBUTE InputManagerTaskBuffer[ INPUT_MANAGER_TASK_STACK_SIZE ];
 osStaticThreadDef_t InputManagerTaskControlBloc;
 const osThreadAttr_t InputManagerTask_attributes = {
   .name = "InputManagerTask",
@@ -175,7 +177,7 @@ const osMessageQueueAttr_t ComDebugQueue_attributes = {
 /* USER CODE END Variables */
 /* Definitions for systemTask */
 osThreadId_t systemTaskHandle;
-uint32_t SystemTaskBuffer[ SYSTEM_TASK_STACK_SIZE ];
+uint32_t TASK_STACK_ATTRIBUTE SystemTaskBuffer[ SYSTEM_TASK_STACK_SIZE ];
 osStaticThreadDef_t SystemTaskControlBloc;
 const osThreadAttr_t systemTask_attributes = {
   .name = "systemTask",

@@ -8,14 +8,14 @@
 #define DB_WRITE_RATE_MS (1000)
 #define DEBOUNCE_MS (6)
 
-#define SYSTEM_TASK_STACK_SIZE          (512)   // optimal - ??
-#define STORAGE_TASK_STACK_SIZE         (1024)   // optimal - ??
-#define COMMAND_HANDLER_TASK_STACK_SIZE      (2048)   // optimal - ??
-#define COM_DEBUG_TASK_STACK_SIZE       (100)   // optimal - 100
-#define SENSOR_HUB_TASK_STACK_SIZE      (865)   // optimal - 865
-#define GNSS_TASK_STACK_SIZE            (225)   // optimal - 225
-#define DISPLAY_TASK_STACK_SIZE         (1536)   // optimal - 1536
-#define INPUT_MANAGER_TASK_STACK_SIZE   (62)   // optimal - 62
+#define SYSTEM_TASK_STACK_SIZE          (1024)
+#define STORAGE_TASK_STACK_SIZE         (2048)
+#define COMMAND_HANDLER_TASK_STACK_SIZE (4096)
+#define COM_DEBUG_TASK_STACK_SIZE       (256)
+#define SENSOR_HUB_TASK_STACK_SIZE      (2048)
+#define GNSS_TASK_STACK_SIZE            (512)
+#define DISPLAY_TASK_STACK_SIZE         (2048)
+#define INPUT_MANAGER_TASK_STACK_SIZE   (256)
 
 #define SYSTEM_TASK_PRIO        ((osPriority_t) osPriorityNormal1)
 #define STORAGE_TASK_PRIO       ((osPriority_t) osPriorityNormal)

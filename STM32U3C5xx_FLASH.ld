@@ -223,6 +223,12 @@ SECTIONS
   PROVIDE( __bss_size = __bss_end - __bss_start );
 
 
+  .task_stacks (NOLOAD) : ALIGN(8)
+  {
+    *(.task_stacks)
+    . = ALIGN(8);
+  } >RAM3
+
   .HSP_DATA_BRAM :
   {
     __section_static_hsp_data_bram_start__ = .;
