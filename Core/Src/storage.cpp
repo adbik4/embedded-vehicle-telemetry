@@ -59,11 +59,13 @@ bool storage_init() {
 }
 
 bool parser_callback(fdb_tsl_t tsl, void* arg) {
+  auto ctx = reinterpret_cast<IterationContext*>(arg);
+  ctx->iteration_progress = true;
+  ctx->last_seen_timestamp = tsl->time;
+
   if (tsl->status == FDB_TSL_DELETED) {
     return false;
   }
-
-  auto ctx = reinterpret_cast<IterationContext*>(arg);
 
   struct fdb_blob blob{};
   SystemState_t state{};
@@ -100,6 +102,7 @@ bool parser_callback(fdb_tsl_t tsl, void* arg) {
 
   if (ctx->out_buf->available() < entry.length()) {
     ctx->last_timestamp = tsl->time - 1;
+    ctx->buffer_interrupted = true;
     return true;  // interrupt db iteration so the ExportTask can flush the buffer
   } 
   else {
@@ -114,6 +117,10 @@ bool parser_callback(fdb_tsl_t tsl, void* arg) {
 
 IterationContext::IterationContext(etl::string<CSV_CHUNK_SIZE>* out_buf, fdb_tsdb_t db) : out_buf(out_buf), db(db), last_timestamp(0), finished(false) {
     clear_chunk();
+    last_seen_timestamp = 0;
+    iteration_progress = false;
+    buffer_interrupted = false;
+    end_timestamp = 0;
 
     /* Get the end timestamp */
     fdb_tsdb_control(

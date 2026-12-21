@@ -25,6 +25,7 @@ void Dump_CSV_Handler() {
 
     /* query all TSL in TSDB by iterator and by time */
     do {
+      ctx_user1.begin_iteration();
       fdb_tsl_iter_by_time(
         ctx_user1.db,
         ctx_user1.last_timestamp + 1,
@@ -35,9 +36,16 @@ void Dump_CSV_Handler() {
 
       HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)csv_chunk.c_str(), csv_chunk.size(), HAL_MAX_DELAY);
       ctx_user1.clear_chunk();
+
+      if (!ctx_user1.buffer_interrupted &&
+          (!ctx_user1.iteration_progress ||
+           ctx_user1.last_seen_timestamp >= ctx_user1.end_timestamp)) {
+        ctx_user1.finished = true;
+      }
     } while (!ctx_user1.finished);
 
     do {
+      ctx_user2.begin_iteration();
       fdb_tsl_iter_by_time(
         ctx_user2.db,
         ctx_user2.last_timestamp + 1,
@@ -48,6 +56,12 @@ void Dump_CSV_Handler() {
 
       HAL_UART_Transmit(&hcom_uart[COM1], (uint8_t *)csv_chunk.c_str(), csv_chunk.size(), HAL_MAX_DELAY);
       ctx_user2.clear_chunk();
+
+      if (!ctx_user2.buffer_interrupted &&
+          (!ctx_user2.iteration_progress ||
+           ctx_user2.last_seen_timestamp >= ctx_user2.end_timestamp)) {
+        ctx_user2.finished = true;
+      }
     } while (!ctx_user2.finished);
 
     /* Insert footer */
