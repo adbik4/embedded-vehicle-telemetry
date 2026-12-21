@@ -1,0 +1,473 @@
+<!-- This file has been written entirely with Artificial Intelligence.
+     It serves only as a quick demonstration of the full capabilities
+     of the actual project (the embedded-vehicle-telemetry logger device) -->
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Drive Log</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+:root{--fg:#4f4;--bg:#000}
+*{box-sizing:border-box}
+body{margin:0;padding:12px;background:var(--bg);color:var(--fg);font:14px/1.4 "Cascadia Mono",Consolas,"DejaVu Sans Mono",monospace;color-scheme:dark}
+pre{margin:0;font-family:inherit}
+#banner{line-height:1.15;overflow:hidden}
+button,select,input,.file{font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--fg);padding:3px 9px;cursor:pointer}
+button:hover:enabled,.file:hover,button.on{background:var(--fg);color:var(--bg)}
+button:disabled{opacity:.35;cursor:default}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+#tabs button::before{content:"[ "}#tabs button::after{content:" ]"}
+#tabs{border-bottom:1px dashed;padding-bottom:10px}
+#map{height:68vh;border:1px dashed var(--fg);background:#000}
+.leaflet-tile-pane{filter:grayscale(1) invert(1) brightness(.85)}
+.leaflet-container{font-family:inherit}
+.leaflet-tooltip,.leaflet-bar a,.leaflet-control-attribution{background:#000!important;color:var(--fg)!important;border-radius:0!important}
+.leaflet-control-attribution a{color:var(--fg)}
+canvas{display:block;width:100%;height:150px;border:1px dashed var(--fg);cursor:crosshair;margin-bottom:14px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;white-space:nowrap}
+td,th{border:1px dashed var(--fg);padding:4px 10px;text-align:right;font-weight:400}
+th{background:var(--fg);color:var(--bg)}
+td input{width:12ch}
+#log{height:65vh;overflow:auto;border:1px dashed;padding:8px;white-space:pre-wrap}
+#settings label{display:flex;justify-content:space-between;max-width:52ch;margin:8px 0;gap:12px}
+#settings input,#settings select{width:14ch}
+dialog{background:var(--bg);color:var(--fg);border:3px double var(--fg);max-width:46ch}
+dialog::backdrop{background:#000c}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<pre id="banner" aria-label="Drive Log">
+ ___  ___ ___ __   __ ___   _     ___   ___
+|   \| _ \_ _|\ \ / /| __| | |   / _ \ / __|
+| |) |   /| |  \ V / | _|  | |__| (_) | (_ |
+|___/|_|_\___|  \_/  |___| |____|\___/ \___|</pre>
+
+<div class="bar">
+  <button id="bConn">Connect</button>
+  <button id="bDump">Download from device</button>
+  <button id="bCsv">Export CSV</button>
+  <label class="file">Open CSV<input id="file" type="file" accept=".csv,.txt" hidden></label>
+  <button id="bErase">Erase device</button>
+</div>
+<div id="status" role="status">&gt; disconnected</div>
+
+<nav class="bar" id="tabs">
+  <button data-t="map">Map</button><button data-t="plots">Plots</button><button data-t="stats">Stats</button><button data-t="settings">Settings</button><button data-t="debug">Debug</button>
+</nav>
+
+<section id="t-map">
+  <div class="bar">
+    <label>Driver <select id="muid"></select></label>
+    <label>Line colour <select id="color"><option value="speed">speed</option><option value="accel">acceleration</option><option value="score">driver score</option><option value="g">G-force</option><option value="none">none</option></select></label>
+    <span id="legend"></span>
+  </div>
+  <div id="map"></div>
+</section>
+<section id="t-plots" hidden>
+  <div class="bar"><label>Driver <select id="puid"></select></label><span>Drag to zoom, double-click to reset</span></div>
+  <div id="plots"></div>
+</section>
+<section id="t-stats" hidden><div class="scroll" id="stats"></div></section>
+<section id="t-settings" hidden><div id="settings"></div><button id="bReset">Reset to defaults</button></section>
+<section id="t-debug" hidden>
+  <div class="bar"><label><input type="checkbox" id="pause"> Pause</label><button id="bClear">Clear view</button></div>
+  <pre id="log"></pre>
+</section>
+
+<dialog id="dlg">
+  <p>!! WARNING !!</p>
+  <p>This permanently erases all data on the device. It cannot be undone. Download and export anything you want to keep first.</p>
+  <form method="dialog" class="bar"><button value="no" autofocus>Cancel</button><button value="yes">Erase device</button></form>
+</dialog>
+
+<script>
+'use strict';
+const $=s=>document.querySelector(s);
+const DEF={units:'kmh',theme:'#4f4',baud:115200,gap:30,minV:3,gLim:0.4,aLim:2.5,eco:90,harsh:2.5,width:5,color:'speed',names:{}};
+let S={...DEF,names:{}};
+try{Object.assign(S,JSON.parse(localStorage.getItem('drivelog')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('drivelog',JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const name=u=>S.names[u]||'User'+(Number(u)+1);
+const status=m=>$('#status').textContent='> '+m;
+const K=()=>S.units==='mph'?0.621371:1;
+const VU=()=>S.units==='mph'?'mph':'km/h';
+const DU=()=>S.units==='mph'?'mi':'km';
+const when=t=>new Date(t*1000).toLocaleString();
+let rows=[],users={},csv='',tab='map',view=null,charts=[];
+
+/* ---------- payload parsers, one per version ---------- */
+const PARSERS={
+  v01:{
+    row:/^(unix_time;|\d+;\d+;)/,
+    parse(lines){
+      const head=lines.find(l=>l.startsWith('unix_time;')),out=[];let bad=0;
+      if(!head)return{rows:out,bad:lines.length};
+      const h=head.split(';');
+      for(const l of lines){
+        if(l.startsWith('unix_time;'))continue;
+        const f=l.split(';'),r={};
+        h.forEach((k,i)=>r[k]=k.endsWith('_area')?f[i]:Number(f[i]));
+        if(f.length!==h.length||h.some(k=>!k.endsWith('_area')&&!Number.isFinite(r[k]))){bad++;continue}
+        r.fix=!!(r.lat_area&&r.lon_area&&(r.lat||r.lon));
+        r.la=r.lat/1e7*(r.lat_area==='S'?-1:1);
+        r.lo=r.lon/1e7*(r.lon_area==='W'?-1:1);
+        out.push(r);
+      }
+      return{rows:out,bad};
+    }
+  }
+};
+
+function load(ver,lines){
+  const P=PARSERS[ver];
+  if(!P)return status('unsupported payload version '+ver);
+  const res=P.parse(lines);
+  rows=res.rows;csv=lines.join('\r\n')+'\r\n';view=null;
+  analyse();fillSelects();render(true);ui();
+  status(`loaded ${rows.length} samples (${ver}), ${res.bad} bad lines skipped`);
+}
+
+/* ---------- analysis ---------- */
+function metres(a,b){
+  const r=Math.PI/180,x=Math.sin((b.la-a.la)*r/2),y=Math.sin((b.lo-a.lo)*r/2);
+  return 12742e3*Math.asin(Math.sqrt(x*x+Math.cos(a.la*r)*Math.cos(b.la*r)*y*y));
+}
+function analyse(){
+  users={};
+  for(const r of rows)(users[r.uid]??={pts:[]}).pts.push(r);
+  for(const u of Object.values(users)){
+    Object.assign(u,{trips:0,dist:0,time:0,sum:0,vmax:0,gmax:0,ha:0,hb:0});
+    let q=null;
+    for(const p of u.pts){
+      const dU=q?p.unix_time-q.unix_time:0;
+      const fresh=!q||dU<0||dU>S.gap;
+      if(fresh)u.trips++;
+      p.trip=u.trips;
+      const ds=q?(p.sys_time-q.sys_time)/1000:0;
+      const dt=fresh?0:(ds>0&&ds<=S.gap?ds:dU);
+      p.g=Math.hypot(p.accel_x,p.accel_y,p.accel_z);
+      p.a=dt>0&&q.fix&&p.fix?(p.speed-q.speed)/3.6/dt:0;
+      const smooth=Math.max(0,1-p.g/S.gLim);
+      let eco=Math.max(0,1-Math.max(0,p.a)/S.aLim);
+      if(p.speed>S.eco)eco*=Math.max(0,1-(p.speed-S.eco)/S.eco);
+      p.score=100*smooth*eco;
+      u.gmax=Math.max(u.gmax,p.g);
+      if(p.fix&&p.speed>=S.minV){
+        u.vmax=Math.max(u.vmax,p.speed);
+        if(dt>0&&q.fix){
+          const d=metres(q,p);
+          if(d/dt<100){u.dist+=d;u.time+=dt;u.sum+=p.score*dt}
+        }
+      }
+      if(q&&!fresh){
+        if(p.a>S.harsh&&q.a<=S.harsh)u.ha++;
+        if(p.a<-S.harsh&&q.a>=-S.harsh)u.hb++;
+      }
+      q=p;
+    }
+  }
+}
+
+/* ---------- views ---------- */
+function fillSelects(){
+  const opts=Object.keys(users).map(u=>`<option value="${u}">${esc(name(u))} (uid ${u})</option>`).join('');
+  for(const [id,all] of [['#muid','<option value="all">all</option>'],['#puid','']]){
+    const el=$(id),old=el.value;
+    el.innerHTML=all+opts;
+    if([...el.options].some(o=>o.value===old))el.value=old;
+  }
+}
+
+let map,layer;
+const MODES={
+  speed:{get:p=>p.speed,range:m=>[0,m||1],hue:t=>240-240*t,show:v=>(v*K()).toFixed(0)+' '+VU()},
+  accel:{get:p=>p.a,range:()=>[-S.harsh,+S.harsh],hue:t=>240-240*t,show:v=>v.toFixed(1)+' m/s2'},
+  score:{get:p=>p.score,range:()=>[0,100],hue:t=>120*t,show:v=>v.toFixed(0)},
+  g:{get:p=>p.g,range:()=>[0,+S.gLim],hue:t=>120-120*t,show:v=>v.toFixed(2)+' g'}
+};
+const USERCOL=['#0ff','#f0f','#ff0','#f80','#4f4','#f44','#88f','#fff'];
+function drawMap(fit){
+  if(!window.L){$('#map').textContent='Map library failed to load. Check the internet connection and reload.';return}
+  if(!map){
+    map=L.map('map',{preferCanvas:true}).setView([20,0],2);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+    layer=L.featureGroup().addTo(map);
+    fit=true;
+  }
+  map.invalidateSize();
+  layer.clearLayers();
+  const sel=$('#muid').value,ids=Object.keys(users).filter(u=>sel==='all'||u===sel);
+  const m=MODES[S.color];
+  let top=0;
+  for(const u of ids)top=Math.max(top,users[u].vmax);
+  const [lo,hi]=m?m.range(top):[0,1];
+  ids.forEach(u=>{
+    const own=USERCOL[u%USERCOL.length];
+    let q=null;
+    for(const p of users[u].pts){
+      if(!p.fix)continue;
+      if(q&&q.trip===p.trip){
+        const t=m?Math.min(1,Math.max(0,(m.get(p)-lo)/(hi-lo))):0;
+        L.polyline([[q.la,q.lo],[p.la,p.lo]],{color:m?`hsl(${m.hue(t)},100%,50%)`:own,weight:+S.width})
+          .bindTooltip(()=>`${esc(name(u))}<br>${when(p.unix_time)}<br>speed ${MODES.speed.show(p.speed)}<br>accel ${MODES.accel.show(p.a)}<br>score ${p.score.toFixed(0)}<br>${p.g.toFixed(2)} g`,{sticky:true})
+          .addTo(layer);
+      }else L.circleMarker([p.la,p.lo],{radius:5,color:own}).bindTooltip(esc(name(u))+' trip start<br>'+when(p.unix_time)).addTo(layer);
+      q=p;
+    }
+  });
+  if(fit&&layer.getLayers().length)map.fitBounds(layer.getBounds(),{padding:[30,30],maxZoom:18});
+  $('#legend').innerHTML=m
+    ?`${m.show(lo)} ${Array.from({length:16},(_,i)=>`<span style="color:hsl(${m.hue(i/15)},100%,50%)">#</span>`).join('')} ${m.show(hi)}`
+    :ids.map(u=>`<span style="color:${USERCOL[u%USERCOL.length]}">## ${esc(name(u))}</span>`).join(' ');
+}
+
+const SERIES=['#4f4','#0ff','#f80'];
+const xyz=k=>['x','y','z'].map(a=>[a,p=>p[k+'_'+a]]);
+function drawPlots(){
+  const box=$('#plots'),u=users[$('#puid').value];
+  box.textContent='';charts=[];
+  if(!u){box.textContent='No data. Download from the device or open a CSV.';return}
+  const pts=u.pts;
+  view??=[0,pts.length-1];
+  const defs=[
+    ['Speed '+VU(),[['speed',p=>p.speed*K()]]],
+    ['Driver score',[['score',p=>p.score]]],
+    ['G-force g',[['g',p=>p.g]]],
+    ['Acceleration from GNSS m/s2',[['a',p=>p.a]]],
+    ['Accelerometer g',xyz('accel')],
+    ['Gyroscope deg/s',xyz('gyro')],
+    ['Magnetometer uT',xyz('mag')],
+    ['Orientation deg',['yaw','pitch','roll'].map(k=>[k,p=>p[k]])]
+  ];
+  for(const [title,series] of defs){
+    const h=document.createElement('div'),c=document.createElement('canvas');
+    h.innerHTML=title+' '+series.map((s,i)=>`<span style="color:${SERIES[i]}">-- ${s[0]}</span>`).join(' ');
+    box.append(h,c);
+    c.width=c.clientWidth;c.height=150;
+    const draw=cur=>{
+      const x=c.getContext('2d'),W=c.width,H=c.height,[a,b]=view,n=Math.max(1,b-a);
+      let lo=Infinity,hi=-Infinity;
+      for(let i=a;i<=b;i++)for(const s of series){const v=s[1](pts[i]);if(v<lo)lo=v;if(v>hi)hi=v}
+      if(lo===hi){lo--;hi++}
+      x.clearRect(0,0,W,H);
+      series.forEach((s,k)=>{
+        x.strokeStyle=SERIES[k];x.beginPath();
+        for(let i=a;i<=b;i++){
+          const px=(i-a)/n*W,py=H-18-(s[1](pts[i])-lo)/(hi-lo)*(H-36);
+          if(i===a||pts[i].trip!==pts[i-1].trip)x.moveTo(px,py);else x.lineTo(px,py);
+        }
+        x.stroke();
+      });
+      x.fillStyle=S.theme;x.font='12px monospace';
+      x.fillText(hi.toFixed(2),4,12);x.fillText(lo.toFixed(2),4,H-5);
+      if(cur!=null){
+        x.fillRect((cur-a)/n*W,0,1,H);
+        x.textAlign='right';
+        x.fillText(series.map(s=>s[0]+' '+s[1](pts[cur]).toFixed(2)).join('  '),W-4,12);
+        x.fillText(when(pts[cur].unix_time),W-4,H-5);
+        x.textAlign='left';
+      }
+    };
+    const index=e=>{const [a,b]=view;return Math.min(b,Math.max(a,Math.round(a+e.offsetX/c.clientWidth*(b-a))))};
+    let from=null;
+    c.onmousedown=e=>from=index(e);
+    c.onmousemove=e=>draw(index(e));
+    c.onmouseleave=()=>{from=null;draw()};
+    c.onmouseup=e=>{
+      const to=index(e);
+      if(from!=null&&Math.abs(to-from)>2){view=[Math.min(from,to),Math.max(from,to)];charts.forEach(d=>d())}
+      from=null;
+    };
+    c.ondblclick=()=>{view=null;view=[0,pts.length-1];charts.forEach(d=>d())};
+    charts.push(draw);draw();
+  }
+}
+
+function drawStats(){
+  const ids=Object.keys(users);
+  if(!ids.length){$('#stats').textContent='No data. Download from the device or open a CSV.';return}
+  const total=ids.reduce((s,u)=>s+users[u].dist,0);
+  const head=['Driver','uid','Trips','Samples',`Distance ${DU()}`,'Share %','Moving min',`Avg ${VU()}`,`Max ${VU()}`,'Avg score','Max G','Harsh accel','Harsh brake'];
+  $('#stats').innerHTML='<table><tr>'+head.map(h=>`<th>${h}</th>`).join('')+'</tr>'+ids.map(id=>{
+    const u=users[id];
+    const cells=[id,u.trips,u.pts.length,(u.dist/1000*K()).toFixed(2),total?(100*u.dist/total).toFixed(1):'-',(u.time/60).toFixed(1),
+      u.time?(u.dist/u.time*3.6*K()).toFixed(1):'-',(u.vmax*K()).toFixed(1),u.time?(u.sum/u.time).toFixed(0):'-',u.gmax.toFixed(2),u.ha,u.hb];
+    return `<tr><td><input data-u="${id}" value="${esc(name(id))}" maxlength="24" aria-label="Name for uid ${id}"></td>`+cells.map(v=>`<td>${v}</td>`).join('')+'</tr>';
+  }).join('')+'</table><p>Click a name to change it.</p>';
+}
+$('#stats').onchange=e=>{
+  const u=e.target.dataset.u;
+  if(u===undefined)return;
+  S.names[u]=e.target.value.trim();save();fillSelects();drawStats();
+};
+
+const FIELDS=[
+  ['units','Units',{kmh:'km/h, km',mph:'mph, mi'}],
+  ['theme','Screen colour',{'#4f4':'green','#fb0':'amber','#ddd':'white'}],
+  ['baud','Baud rate (reconnect)'],
+  ['gap','New trip after a gap of, s'],
+  ['minV','Counts as moving above, km/h'],
+  ['gLim','Score reaches zero at, g'],
+  ['aLim','Score reaches zero at speed-up, m/s2'],
+  ['eco','Economic speed limit, km/h'],
+  ['harsh','Harsh accel or brake above, m/s2'],
+  ['width','Map line width, px']
+];
+function drawSettings(){
+  $('#settings').innerHTML=FIELDS.map(([k,label,o])=>`<label>${label}`+(o
+    ?`<select data-k="${k}">${Object.entries(o).map(([v,t])=>`<option value="${v}"${S[k]===v?' selected':''}>${t}</option>`).join('')}</select>`
+    :`<input type="number" data-k="${k}" value="${S[k]}" min="0" step="any">`)+'</label>').join('');
+}
+function apply(){
+  document.documentElement.style.setProperty('--fg',S.theme);
+  $('#color').value=S.color;
+  save();analyse();
+}
+$('#settings').onchange=e=>{
+  const k=e.target.dataset.k,text=k==='units'||k==='theme';
+  const v=text?e.target.value:Number(e.target.value);
+  if(!text&&!(v>0||(v===0&&k==='minV')))return drawSettings();
+  S[k]=v;apply();
+};
+$('#bReset').onclick=()=>{S={...DEF,names:S.names};apply();drawSettings()};
+
+function render(fit){
+  if(tab==='map')drawMap(fit);
+  if(tab==='plots')drawPlots();
+  if(tab==='stats')drawStats();
+  if(tab==='settings')drawSettings();
+}
+function show(t){
+  tab=t;
+  document.querySelectorAll('section').forEach(s=>s.hidden=s.id!=='t-'+t);
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  dirty=true;render(true);
+}
+
+/* ---------- serial link ---------- */
+const STLINK=[0x374b,0x3752,0x374e,0x374f,0x3753,0x3754,0x3757].map(p=>({usbVendorId:0x0483,usbProductId:p}));
+const isST=p=>{const i=p.getInfo();return STLINK.some(f=>f.usbVendorId===i.usbVendorId&&f.usbProductId===i.usbProductId)};
+const WIPED=['[usr1_log][fdb_user1] All sector format finished','[usr2_log][fdb_user2] All sector format finished'];
+let port=null,reader=null,stop=false,pipe=null,job=null,opening=false,logs=[],dirty=false;
+
+function log(l){logs.push(l);if(logs.length>2000)logs.splice(0,500);dirty=true}
+function ui(){
+  $('#bConn').textContent=port?'Disconnect':'Connect';
+  $('#bDump').disabled=$('#bErase').disabled=!port||!!job;
+  $('#bCsv').disabled=!csv;
+}
+async function connect(ask){
+  if(!navigator.serial)return status('this browser has no Web Serial. Use Chrome or Edge');
+  if(port||opening)return;
+  opening=true;
+  try{
+    let p=(await navigator.serial.getPorts()).find(isST);
+    if(!p&&ask)p=await navigator.serial.requestPort({filters:STLINK});
+    if(p){
+      await p.open({baudRate:Number(S.baud),bufferSize:65536});
+      port=p;stop=false;pipe=read(p);
+      status('ST-Link connected at '+S.baud+' baud');
+    }
+  }catch(e){status('not connected: '+e.message)}
+  opening=false;ui();
+}
+async function read(p){
+  const dec=new TextDecoder();let buf='';
+  while(p.readable&&!stop){
+    reader=p.readable.getReader();
+    try{
+      for(;;){
+        const {value,done}=await reader.read();
+        if(done)break;
+        const parts=(buf+dec.decode(value,{stream:true})).split('\n');
+        buf=parts.pop();
+        parts.forEach(onLine);
+      }
+    }catch(e){log('## serial error: '+e.message)}
+    finally{reader.releaseLock()}
+  }
+  try{await p.close()}catch(e){}
+  port=null;
+  if(job)end();
+  status('disconnected');ui();
+}
+function onLine(raw){
+  const l=raw.replace(/\x1b\[[0-9;]*m|\r/g,'');
+  if(job?.type==='dump'){
+    const m=l.match(/__START\((v\d+)\)__/);
+    if(m){job.ver=m[1];job.lines=[];arm();return}
+    if(job.ver){
+      if(l.includes('__END__')){const {ver,lines}=job;end();return load(ver,lines)}
+      const P=PARSERS[job.ver];
+      if(!P||P.row.test(l)){
+        job.lines.push(l);arm();
+        if(job.lines.length%200===0)status('downloading, '+job.lines.length+' lines');
+        return;
+      }
+    }
+  }
+  if(job?.type==='erase'){
+    WIPED.forEach(w=>{if(l.includes(w))job.seen.add(w)});
+    if(job.seen.size===WIPED.length){end();status('device erased. Data already loaded here is kept')}
+  }
+  log(l);
+}
+function arm(){
+  clearTimeout(job.timer);
+  job.timer=setTimeout(()=>{const t=job.type;end();status(t+' timed out, no complete response from device')},job.wait);
+}
+function end(){clearTimeout(job.timer);job=null;ui()}
+async function command(type,cmd,wait){
+  if(!port||job)return;
+  job={type,wait,lines:[],seen:new Set()};arm();ui();
+  status(type==='dump'?'downloading...':'erasing...');
+  try{
+    const w=port.writable.getWriter();
+    try{await w.write(new TextEncoder().encode(cmd))}finally{w.releaseLock()}
+  }catch(e){if(job)end();status('send failed: '+e.message)}
+}
+
+/* ---------- controls ---------- */
+$('#bConn').onclick=async()=>{
+  if(!port)return connect(true);
+  stop=true;try{await reader.cancel()}catch(e){}await pipe;
+};
+$('#bDump').onclick=()=>command('dump','DUMP_CSV\r\n',10000);
+$('#bErase').onclick=()=>{$('#dlg').returnValue='';$('#dlg').showModal()};
+$('#dlg').onclose=()=>{if($('#dlg').returnValue==='yes')command('erase','CLEAR_DB\r\n',60000)};
+$('#bCsv').onclick=()=>{
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));
+  a.download='drive_log_'+new Date().toISOString().slice(0,19).replace(/:/g,'-')+'.csv';
+  a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('#file').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  const t=await f.text(),ver=t.match(/__START\((v\d+)\)__/)?.[1]||'v01';
+  load(ver,t.split(/\r?\n/).filter(l=>l&&!l.startsWith('__')));
+  e.target.value='';
+};
+$('#muid').onchange=()=>drawMap(true);
+$('#puid').onchange=()=>{view=null;drawPlots()};
+$('#color').onchange=e=>{S.color=e.target.value;save();drawMap(false)};
+$('#tabs').onclick=e=>{if(e.target.dataset.t)show(e.target.dataset.t)};
+$('#bClear').onclick=()=>{logs=[];$('#log').textContent=''};
+$('#pause').onchange=()=>dirty=true;
+setInterval(()=>{
+  if(!dirty||tab!=='debug'||$('#pause').checked)return;
+  const el=$('#log');el.textContent=logs.join('\n');el.scrollTop=el.scrollHeight;dirty=false;
+},300);
+window.onresize=()=>{if(tab==='plots')drawPlots()};
+navigator.serial?.addEventListener('connect',()=>connect(false));
+
+apply();ui();show('map');connect(false);
+</script>
+</body>
+</html>
