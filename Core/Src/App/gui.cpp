@@ -138,6 +138,14 @@ void GUI::refreshScreen() {
 
 /* ----- MAIN SCREEN ----- */
 
+const char *banner[] = {
+    "  __  __       _   _           _____",
+    " |  \\/  | ___ | |_(_) ___  _ _|_   _| __ __ _  ___ ___",
+    " | |\\/| |/ _ \\| __| |/ _ \\| '_ \\| || '__/ _` |/ __/ _ \\",
+    " | |  | | (_) | |_| | (_) | | | | || | | (_| | (_|  __/",
+    " |_|  |_|\\___/ \\__|_|\\___/|_| |_|_||_|  \\__,_|\\___\\___|"
+};
+
 /* Called once, after entering this screen  */
 void MainScreen::init(GUI* gui) {
     (void)gui;  // unused
@@ -184,16 +192,22 @@ void MainScreen::refresh(GUI* gui) {
     #if !defined(UNIT_TEST)
     Paint_Clear(WHITE);
 
+    uint8_t line_idx = 0;
+    for (auto line : banner) {
+        Paint_DrawString_EN(10, line_idx*10, line, &Font8, BLACK, WHITE);
+        line_idx++;
+    }
+
     GUI_DrawInputOptions(this);
 
     system_state.acquire();
     if (system_state.getState().uid == 0) {
-        Paint_DrawString_EN(SCREEN_WIDTH/2 - 100, SCREEN_HEIGHT/2 - 7, "User1", &Font24, BLACK, WHITE);
-        Paint_DrawString_EN(SCREEN_WIDTH/2 + 20, SCREEN_HEIGHT/2 - 3, "User2", &Font12, BLACK, WHITE);
+        Paint_DrawString_EN(SCREEN_WIDTH/2 - 100, SCREEN_HEIGHT/2 , "User1", &Font24, BLACK, WHITE);
+        Paint_DrawString_EN(SCREEN_WIDTH/2 + 20, SCREEN_HEIGHT/2 + 7, "User2", &Font12, BLACK, WHITE);
     }
     else if (system_state.getState().uid == 1) {
-        Paint_DrawString_EN(SCREEN_WIDTH/2 - 100, SCREEN_HEIGHT/2 - 3, "User1", &Font12, BLACK, WHITE);
-        Paint_DrawString_EN(SCREEN_WIDTH/2 + 20, SCREEN_HEIGHT/2 - 7, "User2", &Font24, BLACK, WHITE);
+        Paint_DrawString_EN(SCREEN_WIDTH/2 - 100, SCREEN_HEIGHT/2 + 7, "User1", &Font12, BLACK, WHITE);
+        Paint_DrawString_EN(SCREEN_WIDTH/2 + 20, SCREEN_HEIGHT/2, "User2", &Font24, BLACK, WHITE);
     }
     system_state.release();
 
