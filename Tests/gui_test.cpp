@@ -15,11 +15,11 @@ ButtonMock button2(ButtonId::B2);
 ButtonMock button3(ButtonId::B3);
 
 /* TEST PLAN:
-   1) when the GUI starts, it is on the right screen
+   1) when the GUI starts, it is on the main screen
    2) wrong presses don't switch the screen
    3) all of the state transitions are correct:
-    - MainScreen <-> StatsScreen
-    - MainScreen || StatsScreen -> DebugScreen
+    - MainScreen -> DebugScreen
+    - DebugScreen -> MainScreen
     - no other transitions occur
 */
 
@@ -38,22 +38,19 @@ void assertCurrStateIs(GUI& gui) {
 }
 
 TEST_F(GUITest, InitialState) {
-    assertCurrStateIs<DebugScreen>(gui);
+    assertCurrStateIs<MainScreen>(gui);
 }
 
 TEST_F(GUITest, WrongActionsDontChangeState) {
     button1.setState(ButtonState::pressed);
     button2.setState(ButtonState::pressed);
-    assertCurrStateIs<DebugScreen>(gui);
+    assertCurrStateIs<MainScreen>(gui);
 }
 
 TEST_F(GUITest, StateTransitions) {
     button3.setState(ButtonState::pressed);
-    assertCurrStateIs<MainScreen>(gui);
-
-    button3.setState(ButtonState::pressed);
-    assertCurrStateIs<StatsScreen>(gui);
-
-    button3.setState(ButtonState::pressed);
     assertCurrStateIs<DebugScreen>(gui);
+
+    button3.setState(ButtonState::pressed);
+    assertCurrStateIs<MainScreen>(gui);
 }

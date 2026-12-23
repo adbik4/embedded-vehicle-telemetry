@@ -221,12 +221,13 @@ void DebugScreen::update_pages() {
     system_state.acquire();
     SystemState_t state = system_state.getState();
 
+    etl::string<MAX_FONT12_CAPACITY> date{}, g_time{};
+#if !defined(UNIT_TEST)
     RTC_TimeTypeDef sTime = {0};
     RTC_DateTypeDef sDate = {0};
     HAL_RTC_GetDate(&hrtc, &sDate, RTC_FORMAT_BIN);
     HAL_RTC_GetTime(&hrtc, &sTime, RTC_FORMAT_BIN);
 
-    etl::string<MAX_FONT12_CAPACITY> date{}, g_time{};
     etl::format_to(date, R"({}.{}.{})", 
         sDate.Date,
         sDate.Month,
@@ -237,6 +238,7 @@ void DebugScreen::update_pages() {
         sTime.Minutes,
         sTime.Seconds
     );
+#endif
 
     etl::string<MAX_FONT12_CAPACITY> yaw{}, pitch{}, roll{};
     etl::format_to(yaw, "{:.3f}", state.mfx.sensor_fusion.rotation[0]);

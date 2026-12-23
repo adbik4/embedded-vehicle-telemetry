@@ -105,6 +105,7 @@ public:
     void acquire() {};
     void release() {};
     void updateState() {};
+    void setUid(const uint8_t) {};
     void setState(const SystemState_t& new_state) {};
     SystemState_t getState() {return {};};
 };
